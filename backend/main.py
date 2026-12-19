@@ -1,3 +1,4 @@
+from modules.platform_check import analyze_platform
 from fastapi import Form
 from modules.investment import analyze_text
 from fastapi import FastAPI
@@ -19,3 +20,7 @@ def health():
 @app.post("/analyze/investment")
 def analyze_investment(text: str = Form("")):
     return analyze_text(text)
+
+@app.post("/analyze/platform")
+def analyze_platform_endpoint(url: str = Form(""), registration_no: str = Form("")):
+    return analyze_platform(url, registration_no)
