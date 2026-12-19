@@ -35,12 +35,12 @@ module, status, indicators[], risk (0-100 or None), confidence, sources[], limit
 | 1 | Setup, FastAPI + React connected | Done |
 | 2 | Investment-claim rules (`modules/investment.py`) | Done |
 | 3 | URL / platform checks (`modules/platform_check.py`) | Done |
-| 4 | Endorsement check + trusted references | To do |
-| 5 | Risk engine (combine results) | To do |
-| 6 | Combined endpoint + upload validation | To do |
-| 7 | React form and results page | To do |
-| 8 | Image/video analysis with pretrained model | To do |
-| 9 | Testing, evaluation metrics, README | To do |
+| 4 | Endorsement check + trusted references *| To do |*
+| 5 | Risk engine (combine results) *| To do |*
+| 6 | Combined endpoint + upload validation *| To do |*
+| 7 | React form and results page *| To do |*
+| 8 | Image/video analysis with pretrained model *| To do |*
+| 9 | Testing, evaluation metrics, README *| To do |*
 
 ## Files
 
