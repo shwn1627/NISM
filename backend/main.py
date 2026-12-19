@@ -10,7 +10,7 @@ from mocks import mock_media, mock_identity
 from media_utils import process_upload
 from store import save_report, load_report
 
-app = FastAPI(title="NISM API")
+app = FastAPI(title="NiveSHAK", description="A tool to detect fraudulent investment promotions.", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -18,9 +18,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+@app.on_event("startup")
+def warm_up():
+    try:
+        from modules.media_model import _load
+        _load()
+    except Exception as err:
+        print("Model warm-up skipped:", err)
 
 DISCLAIMER = ("This report shows indicators, evidence and limitations. It is not a legal "
               "or regulatory finding and cannot prove that anything is fraudulent.")
+
 
 PRECAUTIONS = [
     "Do not pay or share personal or banking details yet.",
