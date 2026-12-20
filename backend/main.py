@@ -5,8 +5,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from modules.investment import analyze_text
 from modules.platform_check import analyze_platform
+from modules.media_model import analyze_media
 from risk import aggregate
-from mocks import mock_media, mock_identity
+from mocks import mock_identity
 from media_utils import process_upload
 from store import save_report, load_report
 
@@ -68,9 +69,7 @@ def analyze_combined(file: Optional[UploadFile] = File(None),
     if file is not None and file.filename:
         frames = process_upload(file)
 
-    media = mock_media(bool(frames))             # replace with Member 1's module
-    if frames:
-        media["indicators"].insert(0, f"{len(frames)} frame(s) extracted for analysis.")
+    media = analyze_media(frames)
 
     modules = {
         "media": media,
