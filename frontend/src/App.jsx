@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { analyze, getReport } from "./api";
 
-const APP_NAME = "Niveshak";
+const APP_NAME = "NiveshaQ";
 const MAX_MB = 50;
-const HISTORY_KEY = "niveshak_history";
+const HISTORY_KEY = "niveshaq_history";
+const LEGACY_HISTORY_KEY = "niveshak_history";
 
 const SAMPLES = [
   {
@@ -81,7 +82,15 @@ const escapeRx = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /* ---------- history (kept in this browser only: id, level, score, time) ---------- */
 function loadHistory() {
-  try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch { return []; }
+  try {
+    const current = localStorage.getItem(HISTORY_KEY);
+    if (current !== null) return JSON.parse(current) || [];
+    const legacy = localStorage.getItem(LEGACY_HISTORY_KEY);
+    if (legacy === null) return [];
+    const history = JSON.parse(legacy) || [];
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(history)); } catch { /* keep loaded history available */ }
+    return history;
+  } catch { return []; }
 }
 function saveHistory(list) {
   try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch { /* storage unavailable */ }

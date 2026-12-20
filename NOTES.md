@@ -1,4 +1,4 @@
-# Niveshak (working name): Project Notes
+# NiveshaQ: Project Notes
 
 Working notes for the team. Update after every step.
 Last updated: (20|12|26)
@@ -173,7 +173,7 @@ Notes:
 - [ ] Populate the identity reference database only with independently validated, authentic sources; no real-world endorsement records are bundled yet.
 - [x] Combined endpoint returns media as `not_run` when no file is submitted.
 - [x] Empty combined submissions are rejected with HTTP 400; text and URL size limits are enforced.
-- [ ] Name spelling is inconsistent (NiveSHAK in `main.py` and `index.html`). Pick one.
+- [x] Project branding standardized as NiveshaQ across the backend, frontend and documentation.
 - [ ] Confirm `requirements.txt` is up to date, committed, and installs in a fresh environment.
 - [x] Added a focused test confirming negated guaranteed-return language is not treated as a positive claim.
 

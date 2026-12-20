@@ -1,12 +1,12 @@
 <p align="center">
-  <img src="docs/banner.svg" alt="Niveshak: verify the identity, validate the opportunity, protect the investor" width="100%">
+  <img src="docs/banner.svg" alt="NiveshaQ: verify the identity, validate the opportunity, protect the investor" width="100%">
 </p>
 
 <h3 align="center">Check an investment promotion before you pay.</h3>
 
 <p align="center">
   One explainable report across media authenticity, endorsement, scam wording and platform credibility.<br>
-  <em>Niveshak (निवेशक) means "investor".</em>
+  <em>NiveshaQ helps investors check promotions before they pay.</em>
 </p>
 
 <p align="center">
@@ -24,7 +24,7 @@
 
 <p align="center">
   <a href="#the-problem">Problem</a> ·
-  <a href="#what-niveshak-does">Solution</a> ·
+  <a href="#what-niveshaq-does">Solution</a> ·
   <a href="#how-it-works">How it works</a> ·
   <a href="#designed-to-be-trusted">Responsible AI</a> ·
   <a href="#quick-start">Quick start</a> ·
@@ -48,9 +48,9 @@ Investment scams rarely rely on one trick. A convincing promotion appears to fea
 
 Today, checking this means juggling separate tools for media authenticity, endorsement claims, scam wording and intermediary registration. Most people never do it, and the moment to check is *before* paying.
 
-## What Niveshak does
+## What NiveshaQ does
 
-Niveshak brings those checks into **one pre-investment workflow**. The investor submits what they received (image, video, text, link, a quoted SEBI registration number) and gets a single report that explains *why* something looks risky and *what to verify next*.
+NiveshaQ brings those checks into **one pre-investment workflow**. The investor submits what they received (image, video, text, link, a quoted SEBI registration number) and gets a single report that explains *why* something looks risky and *what to verify next*.
 
 It asks three separate questions and keeps the answers separate, because manipulated media, a fabricated endorsement and a suspicious offer are related but not interchangeable:
 
@@ -61,13 +61,13 @@ It asks three separate questions and keeps the answers separate, because manipul
 | Is the **offer** credible? | Investment claims | Guaranteed returns, risk-free claims, urgency, pressure tactics, tip-group invitations | Live (transparent rules) |
 | Is the **platform** verifiable? | Platform and adviser | Lookalike and throwaway domains, shortened links, chat redirects, SEBI number format | Live (registry lookup is a manual step) |
 
-> **Positioning.** Niveshak is an investor-safety tool, not a generic deepfake detector. It does not claim to prove fraud or identity from media alone.
+> **Positioning.** NiveshaQ is an investor-safety tool, not a generic deepfake detector. It does not claim to prove fraud or identity from media alone.
 
 ## Product tour
 
 <p align="center">
-  <img src="docs/screenshots/home.png" alt="Niveshak submission screen" width="48%">
-  <img src="docs/screenshots/report.png" alt="Niveshak report with risk dial and findings" width="48%">
+  <img src="docs/screenshots/home.png" alt="NiveshaQ submission screen" width="48%">
+  <img src="docs/screenshots/report.png" alt="NiveshaQ report with risk dial and findings" width="48%">
 </p>
 
 - **Risk dial and evidence strip:** see the overall level and exactly which checks ran (solid) and which did not (hatched).
@@ -111,7 +111,7 @@ The weights are illustrative starting points to be calibrated on test data. Thre
 
 ## Designed to be trusted
 
-| Niveshak says | Niveshak never says |
+| NiveshaQ says | NiveshaQ never says |
 |---|---|
 | "Potentially manipulated" | "Confirmed fake" |
 | "Unverified" or "not verified" | "Confirmed fraud" |
@@ -350,4 +350,4 @@ The deepfake classifier is the work of its author, [prithivMLmods](https://huggi
 
 ## Disclaimer
 
-Niveshak is an educational prototype. Results are automated indicators, not legal, regulatory or investment advice. If you have paid money to a suspicious scheme, contact your bank and report at [cybercrime.gov.in](https://cybercrime.gov.in) or call **1930**.
+NiveshaQ is an educational prototype. Results are automated indicators, not legal, regulatory or investment advice. If you have paid money to a suspicious scheme, contact your bank and report at [cybercrime.gov.in](https://cybercrime.gov.in) or call **1930**.

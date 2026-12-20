@@ -12,7 +12,7 @@ from risk import aggregate
 from media_utils import process_upload
 from store import save_report, load_report
 
-app = FastAPI(title="Niveshak", description="A tool to detect fraudulent investment promotions.", version="0.1.0")
+app = FastAPI(title="NiveshaQ", description="A tool to detect fraudulent investment promotions.", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
