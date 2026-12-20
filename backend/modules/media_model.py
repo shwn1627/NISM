@@ -10,6 +10,9 @@ import cv2  # pyright: ignore[reportMissingImports]
 from common import module_result
 
 MODEL_ID = "prithivMLmods/deepfake-detector-model-v1"
+FRAME_FLAG_THRESHOLD = 0.5
+INCONCLUSIVE_THRESHOLD = 0.4
+POTENTIALLY_MANIPULATED_THRESHOLD = 0.7
 
 _processor = None
 _model = None
@@ -102,7 +105,7 @@ def analyze_media(frames: List[Tuple[float, object]]):
     for ts, frame in frames:
         p_fake = _score_frame(frame, processor, model, device, fake_idx)
         scores.append(p_fake)
-        if p_fake >= 0.5:
+        if p_fake >= FRAME_FLAG_THRESHOLD:
             flagged_timestamps.append(ts)
 
     avg_fake = sum(scores) / len(scores)
@@ -112,16 +115,16 @@ def analyze_media(frames: List[Tuple[float, object]]):
     risk = int(round(avg_fake * 100))
     confidence = round(max_fake if avg_fake >= 0.5 else (1.0 - avg_fake), 3)
 
-    if avg_fake >= 0.7:
+    if avg_fake >= POTENTIALLY_MANIPULATED_THRESHOLD:
         status = "potentially_manipulated"
-    elif avg_fake >= 0.4:
+    elif avg_fake >= INCONCLUSIVE_THRESHOLD:
         status = "inconclusive"
     else:
         status = "low_signal"
 
     indicators = [
         f"{len(frames)} frame(s) analyzed with {MODEL_ID}.",
-        f"{len(flagged_timestamps)} of {len(frames)} frame(s) scored >= 0.50 for manipulation signals "
+        f"{len(flagged_timestamps)} of {len(frames)} frame(s) scored >= {FRAME_FLAG_THRESHOLD:.2f} for manipulation signals "
         f"(average score: {avg_fake:.2f}, peak: {max_fake:.2f}).",
     ]
     if flagged_timestamps:

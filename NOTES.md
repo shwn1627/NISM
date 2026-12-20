@@ -73,9 +73,9 @@ Every analysis module returns this shape (`common.module_result`):
 | # | What | Owner | Status |
 |---|---|---|---|
 | 1 | Setup: FastAPI + React connected | M2 | Done |
-| 2 | Investment-claim rules (`modules/investment.py`) | M1 area | Stand-in written by M2; M1 to review and extend |
-| 3 | URL / platform checks (`modules/platform_check.py`) | M1 area | Stand-in written by M2; M1 to review |
-| 4 | Endorsement check + trusted references | M1 | NOT CONNECTED. Placeholder only (see Known issues) |
+| 2 | Investment-claim rules (`modules/investment.py`) | M1 area | Expanded, tested heuristics; 20-case baseline unchanged |
+| 3 | URL / platform checks (`modules/platform_check.py`) | M1 area | URL-structure checks and explicit SEBI stages; offline only |
+| 4 | Identity check + trusted references | M1 | Module connected; local reference database intentionally empty pending source validation |
 | 5 | Risk engine + combined endpoint (`risk.py`) | M2 | Done |
 | 6 | File upload, validation, frame extraction (`media_utils.py`) | M2 | Done |
 | 7 | React dashboard, including visual redesign | M2 | Done |
@@ -83,7 +83,7 @@ Every analysis module returns this shape (`common.module_result`):
 | 9 | Deepfake model integrated (`modules/media_model.py`) | M1 chose, M2 integrated | Done, working |
 | 10 | Input hardening and edge cases | M2 | Partly done (see Known issues) |
 | 11 | Evaluation of text and link rules (`evaluate.py`, 20 cases) | Both | Script and cases done; record own results |
-| 12 | Evaluation of the media model | M1 | To do (needs labelled samples) |
+| 12 | Evaluation of the media model | M1 | Harness and report ready; metrics blocked on licensed labelled samples |
 | 13 | README and NOTES updated | M2 | Done |
 | 14 | OCR for text inside images | Optional | Not started |
 | 15 | Demo script, backup screen recording, PPT | Both | To do |
@@ -97,9 +97,19 @@ Every analysis module returns this shape (`common.module_result`):
 | `backend/risk.py` | Risk engine (weights, missing-check handling, escalation rules) |
 | `backend/media_utils.py` | Upload validation (type, size), frame extraction, temp-file cleanup |
 | `backend/store.py` | SQLite report storage |
-| `backend/mocks.py` | Placeholder results (identity is still a placeholder) |
+| `backend/mocks.py` | Legacy stand-ins (identity is no longer wired into the combined endpoint) |
 | `backend/evaluate.py` | Scores text and link rules on `tests/cases.csv` |
+| `backend/evaluate_media.py` | Runs a labelled, split-aware media evaluation |
+| `backend/media_evaluation_report.md` | Model details, dataset access notes, and current evaluation status |
 | `backend/tests/cases.csv` | 20 simulated promotions (10 scam-style, 10 honest) |
+| `backend/tests/test_identity.py` | Focused identity verification tests |
+| `backend/tests/test_investment.py` | Investment wording and negation tests |
+| `backend/tests/test_platform_check.py` | URL and registration-stage tests |
+| `backend/tests/test_media_model.py` | Existing media threshold/status-band tests |
+| `backend/tests/test_evaluate_media.py` | Evaluation metric calculation test |
+| `backend/tests/test_api_integration.py` | Combined endpoint, risk, and report persistence test |
+| `backend/modules/identity.py` | Local, source-backed identity verification |
+| `backend/modules/identity_references.json` | Curated identity references (currently empty) |
 | `backend/modules/investment.py` | Scam-wording rules (regex + weights) |
 | `backend/modules/platform_check.py` | URL red flags, SEBI number format check |
 | `backend/modules/media_model.py` | Deepfake model wrapper |
@@ -129,7 +139,8 @@ Every analysis module returns this shape (`common.module_result`):
 - Its published accuracy (about 94%) is on the author's own test images. It is NOT our accuracy and must not be presented as ours.
 - Scores single frames. No audio or motion analysis.
 - Behaviour on compressed social-media video and on face-swap content must be tested on our own samples.
-- Thresholds are defaults and have not been tuned.
+- Frame indicator threshold is 0.5; aggregate statuses use 0.4/0.7 bands. None have been tuned on NiveshaQ data.
+- See `backend/media_evaluation_report.md`; no metrics are available until licensed, labelled samples are supplied.
 
 ## Frontend features
 - Drag-and-drop upload with image preview, 50 MB check before upload.
@@ -155,22 +166,22 @@ Notes:
 - S7 and S8 were caught only by the link check. Combined checks help.
 - The set is small and team-written. It shows rule behaviour, NOT real-world accuracy.
 - Do not edit rules until all 20 pass. If rules change, score them on NEW cases and keep this baseline.
-- Known weakness to test: negation ("We do not offer guaranteed returns" may be flagged).
+- Negation cases are covered by focused tests; the rules remain pattern-based and may miss more complex context.
 - Media model timing and accuracy are NOT covered here.
 
 ## Known issues to fix
-- [ ] Endorsement is still `mock_identity`, which returns "unverified, risk 60" for any text. Change it to return `not_run` until the real check is connected, so reports do not show a fake finding.
-- [ ] `main.py` calls the media model even when no file is uploaded. Guard it: if no frames, return a `not_run` media result.
-- [ ] Backend input limits are missing (empty request should return 400, text over 20,000 characters should be rejected). Frontend already blocks these.
+- [ ] Populate the identity reference database only with independently validated, authentic sources; no real-world endorsement records are bundled yet.
+- [x] Combined endpoint returns media as `not_run` when no file is submitted.
+- [x] Empty combined submissions are rejected with HTTP 400; text and URL size limits are enforced.
 - [ ] Name spelling is inconsistent (NiveSHAK in `main.py` and `index.html`). Pick one.
 - [ ] Confirm `requirements.txt` is up to date, committed, and installs in a fresh environment.
-- [ ] Test negation weakness and record the result.
+- [x] Added a focused test confirming negated guaranteed-return language is not treated as a positive claim.
 
 ## Placeholders and limitations
-- Endorsement check: not connected.
+- Identity verification compares explicit claims against a local, manually curated database; the database is empty until authentic sources are validated.
 - Risk weights (media 35, endorsement 25, claims 25, platform 15) are illustrative, NOT calibrated.
-- Scam rules are keyword patterns. They miss new wording and can flag honest ads.
-- SEBI registration: FORMAT check only. No live registry lookup. Verify the lookup link in `platform_check.py`.
+- Scam rules remain keyword patterns. They miss new wording and can flag honest ads.
+- SEBI registration: generic format check only. No live registry lookup or entity matching; use the official directory in `platform_check.py`.
 - URL checks are offline heuristics (no domain age or reputation data).
 - No OCR, so text inside images is not read. No audio checks, no user accounts, no deployment.
 

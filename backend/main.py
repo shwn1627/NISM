@@ -6,9 +6,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from common import module_result
 from modules.investment import analyze_text
 from modules.platform_check import analyze_platform
+from modules.identity import analyze_identity
 from modules.media_model import analyze_media
 from risk import aggregate
-from mocks import mock_identity
 from media_utils import process_upload
 from store import save_report, load_report
 
@@ -96,7 +96,7 @@ def analyze_combined(file: Optional[UploadFile] = File(None),
 
     modules = {
         "media": media,
-        "identity": mock_identity(text),         # replace with Member 1's module
+        "identity": analyze_identity(text),
         "investment": analyze_text(text),
         "platform": analyze_platform(url, registration_no),
     }

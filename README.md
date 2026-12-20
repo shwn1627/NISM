@@ -57,7 +57,7 @@ It asks three separate questions and keeps the answers separate, because manipul
 | Question | Check | What it looks at | Status |
 |---|---|---|---|
 | Is the **media** authentic? | Media authenticity | Frames sampled from images and videos, scored by a pretrained deepfake classifier | Live (experimental model) |
-| Is the **endorsement** real? | Endorsement check | The named person or institution, compared with curated, dated, sourced references | In development |
+| Is the **endorsement** real? | Identity verification | Explicit association claims about named people or organisations, compared with curated, dated, sourced references | Local reference database |
 | Is the **offer** credible? | Investment claims | Guaranteed returns, risk-free claims, urgency, pressure tactics, tip-group invitations | Live (transparent rules) |
 | Is the **platform** verifiable? | Platform and adviser | Lookalike and throwaway domains, shortened links, chat redirects, SEBI number format | Live (registry lookup is a manual step) |
 
@@ -126,6 +126,65 @@ The weights are illustrative starting points to be calibrated on test data. Thre
 - **Privacy by design.** Uploaded files are validated, processed and deleted immediately. Saved reports hold findings only, never the file or the pasted text.
 - **Sourced references.** Trusted references carry a source link and the date checked.
 
+### Identity verification and trusted references
+
+The identity module detects explicit endorsement, association, partnership, investment, recommendation, and brand-ambassador claims. It compares each detected entity, relationship type, and target separately with `backend/modules/identity_references.json`. A matching name alone never verifies a claim. A supported specific claim is `verified`; a directly contradicted specific claim is `inconsistent`; a claim without matching evidence is `unverified`. If no claim is detected, or no usable reference database is available, the result is `not_run` and contributes no risk score.
+
+The JSON file contains a top-level `references` array. Each entry has:
+
+- `name` and optional `aliases` for one public person or organisation.
+- Optional `official_website` information.
+- `verified_claims` and `contradicted_claims` arrays. Each claim has a `type` (`endorsement`, `association`, `partnership`, `investment`, `recommendation`, or `brand_ambassadorship`), an exact `target`, and `source_ids`.
+- A `sources` array. Every source has a unique `id`, `title`, `url`, `source_type`, and ISO `date_checked`. Supported source types are `official_website`, `verified_public_statement`, and `authoritative_announcement`.
+
+Schematic template only; the placeholder values below are not evidence and must be replaced with details that have been independently validated:
+
+```json
+{
+  "version": 1,
+  "references": [
+    {
+      "name": "<entity name>",
+      "aliases": [],
+      "official_website": "<official website URL>",
+      "verified_claims": [
+        {
+          "type": "endorsement",
+          "target": "<exact brand, product, or organisation>",
+          "source_ids": ["source-1"]
+        }
+      ],
+      "contradicted_claims": [],
+      "sources": [
+        {
+          "id": "source-1",
+          "title": "<source title>",
+          "url": "<traceable source URL>",
+          "source_type": "official_website",
+          "date_checked": "YYYY-MM-DD"
+        }
+      ]
+    }
+  ]
+}
+```
+
+To add a reference, independently confirm the source and its relevance to that exact entity, relationship, and target; record the source metadata and date checked; then connect the claim to the source with its ID. Do not infer a contradiction from silence or lack of search results. The loader skips malformed entries and evidence without valid, traceable source records.
+
+This is an offline, manually curated database: the module does not perform live searches, fetch sources, establish who appears in media, or prove fraud. Name and claim extraction uses conservative text patterns, so it can miss paraphrases, ambiguous names, and complex grammar. The bundled database is intentionally empty until authentic references have been independently validated.
+
+### Investment and platform checks
+
+The investment wording rules report the matched phrase and an explanation. In addition to guaranteed/high returns, risk-free language, urgency and private tip groups, they look for advance fees tied to unlocking funds, asserted regulatory approval, immediate payment pressure and transfers to personal accounts. Nearby negation is checked to avoid treating statements such as “we do not offer guaranteed returns” as a positive promise. These are heuristic indicators, not fraud findings; identity/endorsement verification remains separate.
+
+Platform checks are offline URL heuristics. They can flag lookalike domains, URL credentials, unusual ports and other structural signals. An unfamiliar domain or missing HTTPS alone does not establish fraud. The `registration_check` output separates:
+
+1. **Format:** a generic SEBI-style format check only; no claimed category is currently submitted for category-specific validation.
+2. **Official lookup:** not performed live. Use the [official SEBI intermediaries directory](https://www.sebi.gov.in/intermediaries.html).
+3. **Entity match:** not performed because there is no registry result or registered-entity name to compare.
+
+A format match is not proof that a registration exists or belongs to the promoter. No SEBI registry records are fabricated or bundled.
+
 ## Who it serves
 
 **Primary user:** the retail investor, at the moment before a payment.
@@ -160,6 +219,15 @@ uvicorn main:app --reload --port 8000
 ```
 The model (about 370 MB) downloads from Hugging Face on first run, so the first start needs internet and takes a few minutes.
 Interactive API docs: http://localhost:8000/docs
+
+Run the backend tests and the existing 20-case wording/link baseline from `backend/`:
+
+```bash
+python -m unittest discover -s tests -v
+python evaluate.py
+```
+
+The labelled media evaluation command and required manifest format are documented in [`backend/media_evaluation_report.md`](backend/media_evaluation_report.md). It requires a licensed labelled dataset; the repository does not include one.
 
 **Frontend** (terminal 2)
 ```bash
@@ -207,14 +275,15 @@ Every module returns the same structure (`status`, `indicators`, `risk`, `confid
 | What | Result | How to read it |
 |---|---|---|
 | Wording and link rules | On 20 simulated promotions (10 scam-style, 10 honest), 9 of 10 scam-style were flagged and 0 of 10 honest ones | A small, team-written set. It shows how the rules behave, not real-world accuracy. The one miss contained no scam wording at all |
-| Media model | Evaluation on our own labelled real and fake samples, including compressed copies, is in progress | The model author's published accuracy was measured on the author's own images and is not our result |
+| Media model | No NiveshaQ performance metrics are available: no licensed, labelled media manifest is present | See `backend/media_evaluation_report.md`; the model author's published accuracy is not our result |
 
-Scripts and cases live in `backend/evaluate.py` and `backend/tests/cases.csv`. We do not report impact figures that we have not measured.
+Scripts and cases live in `backend/evaluate.py`, `backend/evaluate_media.py`, and `backend/tests/`. We do not report impact figures that we have not measured.
 
 ## Scope and current boundaries
 
-- The endorsement check is under development, so reports currently list it as *not checked*.
+- Identity verification uses an intentionally empty local reference database until authentic, independently validated records are added; claims therefore cannot currently be verified against bundled records.
 - The deepfake model is experimental, scores single frames, and has not yet been validated on compressed social-media videos.
+- The media evaluation harness requires at least 20 held-out originals per class plus compressed counterparts and source/license metadata; evaluation is pending a suitable dataset.
 - Risk weights are illustrative and not yet calibrated.
 - Scam wording is detected with keyword patterns, which can miss new phrasing and can flag legitimate marketing.
 - Text inside images is not read yet, so promotional wording is pasted in.
@@ -226,7 +295,7 @@ Scripts and cases live in `backend/evaluate.py` and `backend/tests/cases.csv`. W
 
 | Now | Next | Later |
 |---|---|---|
-| Backend, frontend, saved reports | Endorsement check with verified, sourced references | Calibrated risk weights |
+| Backend, frontend, saved reports | Expand identity check with verified, sourced references | Calibrated risk weights |
 | Risk engine with honest missing-check handling | Media model evaluation on labelled samples | OCR on images and video frames |
 | Upload validation and frame extraction | Threshold tuning on our own data | Speech and audio analysis |
 | Pretrained deepfake model integrated | Demo walkthrough and recording | Stronger registry-verification workflow |
@@ -242,11 +311,22 @@ NISM/
 │   ├── common.py               shared result format
 │   ├── media_utils.py          upload validation, frame extraction
 │   ├── store.py                report storage (SQLite)
-│   ├── mocks.py                placeholder for the endorsement check
+│   ├── mocks.py                other temporary check stand-ins
 │   ├── evaluate.py             evaluation of wording and link rules
+│   ├── evaluate_media.py       labelled media evaluation harness
+│   ├── media_evaluation_report.md current evaluation status and methodology
 │   ├── requirements.txt
-│   ├── tests/cases.csv         20 simulated promotions
+│   ├── tests/
+│   │   ├── cases.csv           20 simulated promotions
+│   │   ├── test_identity.py
+│   │   ├── test_investment.py
+│   │   ├── test_platform_check.py
+│   │   ├── test_media_model.py
+│   │   ├── test_evaluate_media.py
+│   │   └── test_api_integration.py
 │   └── modules/
+│       ├── identity.py         local, source-backed identity verification
+│       ├── identity_references.json curated identity references (initially empty)
 │       ├── investment.py       scam-wording rules
 │       ├── platform_check.py   URL and registration checks
 │       └── media_model.py      deepfake model wrapper

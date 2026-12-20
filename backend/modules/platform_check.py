@@ -18,15 +18,29 @@ LIMITATIONS = [
     "URL checks are offline heuristics (no domain age or reputation data).",
     "'Not verified' does not mean fraudulent.",
 ]
+STRONG_URL_FLAGS = (
+    "Address is a raw IP",
+    "Domain uses punycode",
+    "URL contains user-info",
+    "URL contains a malformed port",
+    "Link is a URL shortener",
+    "Link leads to a private messaging",
+    "Domain resembles the official",
+)
 
 
 def check_url(url):
     """Returns (list of red flags, risk points 0-100, host, is_official)."""
     full = url if "//" in url else "http://" + url
-    parsed = urlparse(full)
+    try:
+        parsed = urlparse(full)
+    except ValueError:
+        return ["URL could not be parsed; its destination was not checked."], 15, "", False
+    if "://" in url and parsed.scheme not in ("http", "https"):
+        return ["URL uses an unsupported scheme; its destination was not checked."], 15, "", False
     host = (parsed.hostname or "").lower()
     if not host:
-        return [], 0, "", False
+        return ["URL has no valid host; its destination was not checked."], 15, "", False
 
     # official domain or a subdomain of one (e.g. www.sebi.gov.in)
     for d in OFFICIAL_DOMAINS:
@@ -41,7 +55,18 @@ def check_url(url):
         flags.append(message)
 
     if parsed.scheme != "https":
-        add(10, "Connection is not HTTPS.")
+        add(10, "Connection is not HTTPS; this alone does not establish that the site is unsafe.")
+    if parsed.username is not None or parsed.password is not None:
+        add(35, "URL contains user-info before the host, which can disguise the actual destination.")
+    try:
+        port = parsed.port
+    except ValueError:
+        port = None
+        add(15, "URL contains a malformed port number.")
+    if port is not None and port not in (80, 443):
+        add(10, "URL uses a non-standard web port.")
+    if len(host.split(".")) > 5:
+        add(10, "URL has an unusually deep subdomain structure.")
     if re.fullmatch(r"\d{1,3}(\.\d{1,3}){3}", host):
         add(30, "Address is a raw IP, not a domain name.")
     if "xn--" in host:
@@ -77,21 +102,45 @@ def analyze_platform(url="", registration_no=""):
     if not url and not registration_no:
         return module_result("platform", "not_run",
                              ["No URL or registration number was provided."],
-                             limitations=LIMITATIONS)
+                             limitations=LIMITATIONS,
+                             registration_check={
+                                 "stage_a_format": {"status": "not_run", "value": None},
+                                 "stage_b_official_lookup": {"status": "not_run"},
+                                 "stage_c_entity_match": {"status": "not_run"},
+                             })
 
     indicators, risk = [], 30          # 30 = "not verified" baseline
+    registration_check = {
+        "stage_a_format": {"status": "not_provided", "value": None},
+        "stage_b_official_lookup": {
+            "status": "not_run",
+            "reason": "No live SEBI registry lookup is implemented.",
+        },
+        "stage_c_entity_match": {
+            "status": "not_run",
+            "reason": "No registry result or registered-entity name is available for comparison.",
+        },
+    }
     steps = [
         f"Look up the adviser yourself on SEBI's official site: {SEBI_LOOKUP}",
         "Type the official website into your browser instead of using the ad's link.",
     ]
 
     if url:
-        flags, url_risk, host, official = check_url(url)
+        flags, url_risk, _, official = check_url(url)
         indicators += flags
         if official:
             risk = 5
         elif url_risk:
-            risk = max(risk, 35 + url_risk)
+            strong_signal = any(flag.startswith(STRONG_URL_FLAGS) for flag in flags)
+            other_signals = [
+                flag for flag in flags
+                if not flag.startswith("Connection is not HTTPS")
+            ]
+            if strong_signal or len(other_signals) >= 2:
+                risk = max(risk, 35 + url_risk)
+            else:
+                risk = max(risk, min(49, 30 + url_risk))
         else:
             indicators.append("No URL red flags found (this is not a guarantee of safety).")
 
@@ -99,13 +148,24 @@ def analyze_platform(url="", registration_no=""):
         if REG_FORMAT.match(registration_no):
             indicators.append(f"{registration_no.upper()} has a valid SEBI-style format. "
                               "It has NOT been confirmed against the registry.")
+            registration_check["stage_a_format"] = {
+                "status": "valid_format",
+                "value": registration_no.upper(),
+                "category": "not supplied; category-specific validation was not performed",
+            }
         else:
             risk += 15
             indicators.append(f"'{registration_no}' does not match the usual SEBI "
                               "registration format (e.g. INH000000000).")
+            registration_check["stage_a_format"] = {
+                "status": "invalid_format",
+                "value": registration_no,
+                "category": "not supplied; category-specific validation was not performed",
+            }
 
     risk = min(risk, 100)
     status = "suspicious_indicators" if risk >= 55 else "not_verified"
     return module_result("platform", status, indicators, risk=risk,
                          limitations=LIMITATIONS, verification_steps=steps,
-                         sources=[{"name": "SEBI intermediaries", "url": SEBI_LOOKUP}])
+                         sources=[{"name": "SEBI intermediaries", "url": SEBI_LOOKUP}],
+                         registration_check=registration_check)
