@@ -1,4 +1,4 @@
-# NISM (working title)
+# Niveshak (working name)
 
 **An investor-safety tool that checks investment promotions before you pay.**
 
@@ -12,8 +12,8 @@ Built for the NISM Ideathon (Digital Safety and Responsible AI).
 
 | Check | Question it answers | Status |
 |---|---|---|
-| Media authenticity | Does the image or video show signs of manipulation? | Frame extraction done; model integration in progress |
-| Endorsement | Is the named person or institution backed by a trusted reference? | Working against a curated reference list |
+| Media authenticity | Does the image or video show signs of manipulation? | Working with a pretrained model (experimental) |
+| Endorsement | Is the named person or institution backed by a trusted reference? | Not connected yet. The report lists it as not checked |
 | Investment claims | Does the wording match known scam patterns? | Working (transparent rules) |
 | Platform and intermediary | Does the link look suspicious? Can the adviser be verified? | URL heuristics and registration-format check; registry lookup is manual |
 
@@ -41,14 +41,23 @@ Two rules protect against false reassurance:
 
 A single very strong signal also escalates the overall level, so it cannot be diluted by other checks.
 
+## Using the app
+- Upload an image or video (drag and drop), paste the promotion text, add the link and any SEBI registration number quoted.
+- Try one of the three built-in examples: a simulated scam ad, an honest fund notice, or a lookalike link.
+- The report shows a risk dial, an evidence strip (which checks ran and which did not), findings per check with what each check cannot tell you, and steps to take before paying.
+- Flagged wording is highlighted in the text you pasted.
+- Every report gets an ID in the address bar so it can be reopened. Copy a plain-text summary, copy the link, or print or save the report as PDF.
+- Recent checks are listed in your own browser only.
+
 ## Tech stack
 - **Backend:** Python, FastAPI, OpenCV, SQLite
+- **Media model:** [`prithivMLmods/deepfake-detector-model-v1`](https://huggingface.co/prithivMLmods/deepfake-detector-model-v1) (Apache-2.0) via PyTorch and Hugging Face transformers
 - **Frontend:** React, Vite
-- **Planned:** a pretrained deepfake detection model (PyTorch), OCR for text inside media
+- **Planned:** OCR for text inside images
 
 ## Getting started
 
-You need Python 3.10 or newer, Node.js 18 or newer, and Git.
+You need Python 3.10 or newer (3.12 recommended), Node.js 18 or newer, and Git.
 
 ```bash
 git clone https://github.com/shwn1627/NISM.git
@@ -60,9 +69,10 @@ cd NISM
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install fastapi "uvicorn[standard]" python-multipart opencv-python-headless numpy
+pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
+The model (about 370 MB) downloads from Hugging Face on first run, so the first start needs internet and takes a few minutes.
 Interactive API page: http://localhost:8000/docs
 
 **Frontend** (terminal 2)
@@ -72,8 +82,6 @@ npm install
 npm run dev
 ```
 Open http://localhost:5173
-
-**Try it:** click *Fill in a simulated example*, then *Run checks*. The example is clearly labelled and uses a fictional person.
 
 ## API
 
@@ -88,7 +96,7 @@ Open http://localhost:5173
 
 Every module returns the same structure: `status`, `indicators`, `risk`, `confidence`, `sources`, `limitations`. A check that did not run has `status: "not_run"` and `risk: null`.
 
-**Example response (shortened)**
+**Example response (shortened, values illustrative)**
 ```json
 {
   "id": "a1b2c3d4e5",
@@ -104,7 +112,10 @@ Every module returns the same structure: `status`, `indicators`, `risk`, `confid
   }
 }
 ```
-Values shown are illustrative, not measured results.
+
+## Evaluation
+- **Text and link rules:** 20 simulated promotions (10 scam-style, 10 honest) in `backend/tests/cases.csv`, scored by `backend/evaluate.py`. Initial run: 9 of 10 scam-style flagged, 0 of 10 honest flagged. The set is small and written by the team, so it shows how the rules behave, not real-world accuracy. One scam-style case with no scam wording was missed.
+- **Media model:** the author's published accuracy is measured on the author's own images and is not our result. Evaluation on our own labelled real and fake samples, including compressed copies, is in progress.
 
 ## Responsible AI
 
@@ -117,32 +128,35 @@ Values shown are illustrative, not measured results.
 - **Sources recorded:** references carry a source link and the date they were checked.
 
 ## Known limitations
-- The deepfake model is not yet integrated; the media check currently uses placeholder output.
+- The endorsement check is not connected yet, so reports show it as not checked.
+- The deepfake model is experimental, scores single frames only, and has not been validated on compressed social-media scam videos. A model score is not the probability that media is fake.
 - Risk weights are illustrative and not calibrated.
-- Scam wording is detected with keyword patterns, which can miss new phrasing and flag legitimate marketing.
+- Scam wording is detected with keyword patterns, which can miss new phrasing and can flag legitimate marketing. Negated phrases such as "we do not offer guaranteed returns" may be flagged.
+- Text inside images is not read, so wording must be pasted.
 - SEBI registration is checked for format only. Users are pointed to the official lookup.
 - URL checks are offline heuristics and do not use domain-age or reputation data.
-- Trusted references cover a few institutions and one fictional demo person.
-- Benchmark accuracy of any deepfake model does not guarantee accuracy on real social-media scam content.
+- No audio analysis.
 
 ## Project structure
 ```
 NISM/
 ├── backend/
-│   ├── main.py              API endpoints
-│   ├── risk.py              risk engine
-│   ├── common.py            shared result format, reference loader
-│   ├── media_utils.py       upload validation and frame extraction
-│   ├── store.py             report storage (SQLite)
-│   ├── mocks.py             placeholders until real modules are connected
-│   ├── modules/
-│   │   ├── investment.py    scam-wording rules
-│   │   ├── platform_check.py URL and registration checks
-│   │   └── identity.py      endorsement check
-│   └── data/trusted_references.json
+│   ├── main.py               API endpoints
+│   ├── risk.py               risk engine
+│   ├── common.py             shared result format
+│   ├── media_utils.py        upload validation and frame extraction
+│   ├── store.py              report storage (SQLite)
+│   ├── mocks.py              placeholders for checks not yet connected
+│   ├── evaluate.py           evaluation of text and link rules
+│   ├── requirements.txt
+│   ├── tests/cases.csv       20 simulated promotions
+│   └── modules/
+│       ├── investment.py     scam-wording rules
+│       ├── platform_check.py URL and registration checks
+│       └── media_model.py    deepfake model wrapper
 ├── frontend/
-│   └── src/ (App.jsx, api.js, index.css)
-├── NOTES.md                 working notes and progress
+│   └── src/ (App.jsx, api.js, index.css, main.jsx)
+├── NOTES.md                  working notes and progress
 └── README.md
 ```
 
@@ -150,11 +164,12 @@ NISM/
 - [x] Backend, frontend and report storage
 - [x] Risk engine with honest handling of missing checks
 - [x] Upload validation and frame extraction
-- [ ] Pretrained deepfake model integration
-- [ ] Verified trusted-reference list with sources and dates
-- [ ] Evaluation on genuine and manipulated test sets (precision, recall, false-positive rate, processing time)
+- [x] Pretrained deepfake model integrated
+- [x] Evaluation script for text and link rules
+- [ ] Endorsement check with verified trusted references (sources and dates)
+- [ ] Evaluation of the media model on labelled real and fake samples
 - [ ] Calibrated risk weights
-- [ ] Optional: speech/audio analysis, OCR on frames
+- [ ] Optional: OCR on images and video frames, speech/audio analysis
 
 ## Team
 - **Member 1:** AI/ML and fraud intelligence

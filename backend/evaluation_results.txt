@@ -1,0 +1,29 @@
+ID   Truth   Flagged  Result
+S1   1       1        caught
+S2   1       1        caught
+S3   1       1        caught
+S4   1       1        caught
+S5   1       1        caught
+S6   1       1        caught
+S7   1       1        caught
+S8   1       1        caught
+S9   1       0        MISSED scam
+S10  1       1        caught
+H1   0       0        correct
+H2   0       0        correct
+H3   0       0        correct
+H4   0       0        correct
+H5   0       0        correct
+H6   0       0        correct
+H7   0       0        correct
+H8   0       0        correct
+H9   0       0        correct
+H10  0       0        correct
+
+Confusion matrix
+  scam caught (TP)   9    scam missed (FN)   1
+  false alarm (FP)   0    honest passed (TN)  10
+
+Precision 1.00   Recall 0.90   F1 0.95
+False-positive rate 0.00   False-negative rate 0.10
+Average time 0.02 ms per case (20 cases)

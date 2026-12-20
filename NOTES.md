@@ -1,7 +1,7 @@
-# NISM (temporary name): Project Notes
+# Niveshak (working name): Project Notes
 
-Working notes for the team. Update this file after every step.
-Last updated: 20 Dec 2026.
+Working notes for the team. Update after every step.
+Last updated: (20|12|26)
 
 ## Deadlines
 | Date | Milestone |
@@ -27,6 +27,7 @@ source .venv/bin/activate
 uvicorn main:app --reload --port 8000
 ```
 API test page: http://localhost:8000/docs
+The model loads at startup, so wait for "Application startup complete".
 
 **Frontend (terminal 2)**
 ```
@@ -35,9 +36,7 @@ npm run dev
 ```
 App: http://localhost:5173
 
-**Stop a server:** click in its terminal and press Control + C.
-
-**Save progress to GitHub**
+**Save progress to GitHub** (always from the project root)
 ```
 cd ~/Desktop/nism
 git status
@@ -53,55 +52,59 @@ Every analysis module returns this shape (`common.module_result`):
 |---|---|
 | module | media / identity / investment / platform |
 | status | e.g. suspicious, unverified, not_verified, not_run |
-| indicators | list of plain-English findings |
+| indicators | plain-English findings |
 | risk | 0-100 contribution to the score, or None if the check did not run |
 | confidence | model score (media only), not a fraud probability |
 | sources | where the information came from |
-| limitations | what this check cannot tell you |
+| limitations | what the check cannot tell you |
 
 ## Roles
 | Member 2 (me): Backend, Frontend, Integration | Member 1: AI/ML and Fraud Intelligence |
 |---|---|
-| FastAPI, endpoints, file validation | Pretrained deepfake model + frame analysis |
-| Risk engine, reports and storage | Endorsement check, verified trusted references |
-| React dashboard | Investment-claim rules (refine and extend) |
+| FastAPI, endpoints, file validation | Deepfake model choice, thresholds, evaluation |
+| Risk engine, reports and storage | Endorsement check + verified trusted references |
+| React dashboard | Investment-claim rules (review and extend) |
 | Integration, error handling, README, deploy | SEBI verification research |
-| | Test samples and model evaluation |
+| | Labelled real/fake sample sets |
 | **Shared:** scope, risk logic, testing, PPT, demo | |
 
 ## Progress
 
-| Step | What | Owner | Status |
+| # | What | Owner | Status |
 |---|---|---|---|
 | 1 | Setup: FastAPI + React connected | M2 | Done |
-| 2 | Investment-claim rules (`modules/investment.py`) | M1 | Stand-in done; M1 to refine |
-| 3 | URL / platform checks (`modules/platform_check.py`) | M1 | Stand-in done; M1 to refine |
-| 4 | Endorsement check + trusted references (`modules/identity.py`) | M1 | Stand-in (or mock); M1 to deliver verified references |
+| 2 | Investment-claim rules (`modules/investment.py`) | M1 area | Stand-in written by M2; M1 to review and extend |
+| 3 | URL / platform checks (`modules/platform_check.py`) | M1 area | Stand-in written by M2; M1 to review |
+| 4 | Endorsement check + trusted references | M1 | NOT CONNECTED. Placeholder only (see Known issues) |
 | 5 | Risk engine + combined endpoint (`risk.py`) | M2 | Done |
 | 6 | File upload, validation, frame extraction (`media_utils.py`) | M2 | Done |
-| 7 | React upload form + results dashboard | M2 | Done |
+| 7 | React dashboard, including visual redesign | M2 | Done |
 | 8 | Report storage + reopen by ID (`store.py`) | M2 | Done |
-| 9 | Real deepfake model replaces `mock_media` | M1 | To do |
-| 10 | Error handling and edge-case testing | M2 | To do |
-| 11 | Evaluation: precision, recall, FPR, processing time | Both | To do |
-| 12 | README, architecture notes, deploy (optional) | M2 | In progress |
-| 13 | Demo script, backup screen recording, PPT | Both | To do |
+| 9 | Deepfake model integrated (`modules/media_model.py`) | M1 chose, M2 integrated | Done, working |
+| 10 | Input hardening and edge cases | M2 | Partly done (see Known issues) |
+| 11 | Evaluation of text and link rules (`evaluate.py`, 20 cases) | Both | Script and cases done; record own results |
+| 12 | Evaluation of the media model | M1 | To do (needs labelled samples) |
+| 13 | README and NOTES updated | M2 | Done |
+| 14 | OCR for text inside images | Optional | Not started |
+| 15 | Demo script, backup screen recording, PPT | Both | To do |
 
 ## Files
 
 | File | Purpose |
 |---|---|
-| `backend/main.py` | FastAPI app and endpoints |
-| `backend/common.py` | `module_result()` format, `load_references()` |
+| `backend/main.py` | FastAPI app and endpoints, model warm-up at startup |
+| `backend/common.py` | `module_result()` shared format |
 | `backend/risk.py` | Risk engine (weights, missing-check handling, escalation rules) |
-| `backend/mocks.py` | Placeholder media/identity results (delete when real ones are in) |
 | `backend/media_utils.py` | Upload validation (type, size), frame extraction, temp-file cleanup |
 | `backend/store.py` | SQLite report storage |
+| `backend/mocks.py` | Placeholder results (identity is still a placeholder) |
+| `backend/evaluate.py` | Scores text and link rules on `tests/cases.csv` |
+| `backend/tests/cases.csv` | 20 simulated promotions (10 scam-style, 10 honest) |
 | `backend/modules/investment.py` | Scam-wording rules (regex + weights) |
 | `backend/modules/platform_check.py` | URL red flags, SEBI number format check |
-| `backend/modules/identity.py` | Endorsement check against trusted references |
-| `backend/data/trusted_references.json` | Curated references (each needs source URL + date checked) |
-| `frontend/src/App.jsx` | Form + dashboard (`APP_NAME` holds the temporary name) |
+| `backend/modules/media_model.py` | Deepfake model wrapper |
+| `backend/requirements.txt` | Python dependencies |
+| `frontend/src/App.jsx` | Form + dashboard (`APP_NAME` holds the name) |
 | `frontend/src/api.js` | Calls to the backend |
 | `frontend/src/index.css` | Styles |
 
@@ -113,45 +116,83 @@ Every analysis module returns this shape (`common.module_result`):
 - `POST /analyze/frames` (file) frame extraction test
 - `GET /reports/{id}`
 
-## Limits and settings
+## Settings and limits
 - Upload limit 50 MB. Types: JPG, PNG, WEBP, MP4, MOV, AVI, MKV, WEBM.
 - Video: 1 frame every 1.5 s, max 24 frames.
-- Uploaded files are deleted right after analysis. Reports store findings only, not the file or raw text.
-- Report IDs are 10 characters; reports live in `backend/reports.db` (git-ignored).
+- Uploaded files are deleted right after analysis. Reports store findings only, not the file or the raw text.
+- Report IDs are 10 characters. Reports live in `backend/reports.db` (git-ignored).
+- Python 3.10+ needed for the model libraries (3.12 recommended).
 
-## Risk weights (illustrative, NOT calibrated)
-Media 35% / Endorsement 25% / Investment claims 25% / Platform 15%.
-Checks that did not run are dropped and the rest are rescaled; the report shows evidence coverage.
-Rules: a single check at risk 85+ escalates the level to at least "elevated";
-a low score with under 40% coverage becomes "insufficient evidence".
+## Media model
+- Model: `prithivMLmods/deepfake-detector-model-v1` (Apache-2.0, SigLIP-based, labels fake/real).
+- Marked EXPERIMENTAL by its author. About 370 MB download on first run.
+- Its published accuracy (about 94%) is on the author's own test images. It is NOT our accuracy and must not be presented as ours.
+- Scores single frames. No audio or motion analysis.
+- Behaviour on compressed social-media video and on face-swap content must be tested on our own samples.
+- Thresholds are defaults and have not been tuned.
 
-## Known placeholders and limitations
-- Media analysis is still a MOCK until Member 1 delivers the model.
-- Weights are not calibrated; test on real examples before the PPT.
-- Scam rules are keyword patterns; they miss new wording and can flag honest ads.
-- SEBI registration: FORMAT check only, no live registry lookup. Verify the lookup link in `platform_check.py`.
-- Trusted references contain institutions and one FICTIONAL demo person. Add real people only with an official source and date.
+## Frontend features
+- Drag-and-drop upload with image preview, 50 MB check before upload.
+- Risk dial and an evidence strip (solid = checked, hatched = not checked).
+- Findings with icons, status chips and a "what this check cannot tell you" section.
+- Three example scenarios: simulated scam ad, honest fund notice, lookalike link only.
+- Flagged wording highlighted in the pasted text (only for a report just run; not stored).
+- Recent checks (kept in this browser only), copy summary, copy link, print or save as PDF.
+- Report ID in the address bar so a report can be reopened or shared.
+
+## Evaluation: text and link rules
+20 simulated promotions written by the team. Run `python evaluate.py > evaluation_results.txt`.
+
+| Result (reproduced in a separate run, confirm with your own) | Value |
+|---|---|
+| Scam caught / missed | 9 / 1 |
+| Honest flagged / passed | 0 / 10 |
+| Precision / Recall / F1 | 1.00 / 0.90 / 0.95 |
+| Average time | under 0.1 ms per case (rules only) |
+
+Notes:
+- S9 missed: it has no scam wording ("A friend recommended this platform...").
+- S7 and S8 were caught only by the link check. Combined checks help.
+- The set is small and team-written. It shows rule behaviour, NOT real-world accuracy.
+- Do not edit rules until all 20 pass. If rules change, score them on NEW cases and keep this baseline.
+- Known weakness to test: negation ("We do not offer guaranteed returns" may be flagged).
+- Media model timing and accuracy are NOT covered here.
+
+## Known issues to fix
+- [ ] Endorsement is still `mock_identity`, which returns "unverified, risk 60" for any text. Change it to return `not_run` until the real check is connected, so reports do not show a fake finding.
+- [ ] `main.py` calls the media model even when no file is uploaded. Guard it: if no frames, return a `not_run` media result.
+- [ ] Backend input limits are missing (empty request should return 400, text over 20,000 characters should be rejected). Frontend already blocks these.
+- [ ] Name spelling is inconsistent (NiveSHAK in `main.py` and `index.html`). Pick one.
+- [ ] Confirm `requirements.txt` is up to date, committed, and installs in a fresh environment.
+- [ ] Test negation weakness and record the result.
+
+## Placeholders and limitations
+- Endorsement check: not connected.
+- Risk weights (media 35, endorsement 25, claims 25, platform 15) are illustrative, NOT calibrated.
+- Scam rules are keyword patterns. They miss new wording and can flag honest ads.
+- SEBI registration: FORMAT check only. No live registry lookup. Verify the lookup link in `platform_check.py`.
 - URL checks are offline heuristics (no domain age or reputation data).
-- No audio checks, no user accounts, no deployment yet.
+- No OCR, so text inside images is not read. No audio checks, no user accounts, no deployment.
 
 ## Test checklist (run before every push)
-- [ ] Simulated example gives elevated/high risk
-- [ ] Text only: media shown as "Not checked", coverage below 1
-- [ ] Image + text: "1 frame(s) extracted"
-- [ ] `.txt` upload gives 415 error message
-- [ ] `fake.mp4` gives 422 error message
-- [ ] Backend stopped: "Cannot reach the server" message
+- [ ] Simulated scam example gives elevated or high risk
+- [ ] Honest fund example does NOT show elevated or high risk
+- [ ] Text only: media shown as "Not checked"
+- [ ] Image + text: media row shows a result, strip segment solid
+- [ ] Video (`test_video.mp4`): 6 frames analysed
+- [ ] `notes.txt` gives "Unsupported file type"
+- [ ] `fake.mp4` and `broken.png` give "could not be read"
+- [ ] Backend stopped: "Cannot reach the server"
 - [ ] Refresh keeps the report (ID in address bar)
 - [ ] Wrong report ID gives "not found"
-- [ ] Honest text (e.g. "Mutual fund investments are subject to market risks") does NOT flag
 
 ## To verify before submission
 - [ ] Case-study facts, dates, amounts (reliable current sources)
 - [ ] Current SEBI resources and how to verify a registration
 - [ ] Current IT / data-protection / cybercrime provisions
-- [ ] Dataset and model licences
+- [ ] Dataset and model licences (model card and training data)
 - [ ] Competitor capabilities
-- [ ] Do NOT invent impact percentages; use only measured results
+- [ ] No invented impact percentages. Use only measured results.
 
 ## Rename checklist (final name)
 - `APP_NAME` in `frontend/src/App.jsx`
@@ -162,12 +203,14 @@ a low score with under 40% coverage becomes "insufficient evidence".
 
 ## Decisions log
 - Use a pretrained model; no training from scratch.
-- Keep media, endorsement, investment and platform findings separate.
-- SQLite for reports; files are never stored.
-- Missing check is shown as missing, never as a pass.
+- Keep media, endorsement, claims and platform findings separate.
+- SQLite for reports; uploaded files are never stored.
+- A missing check is shown as missing, never as a pass.
+- Local demo plus backup recording, not hosted model inference.
 
-## Open questions for Member 1
-- Which deepfake model, and is it licensed for our use?
-- Can it run on our laptops or does it need Colab?
-- Which public figures go in the trusted references, with which sources?
-- How do we verify SEBI registration reliably?
+## Open items for Member 1
+- Labelled real and fake samples, including compressed copies
+- Verified trusted references (source link + date checked for each)
+- SEBI verification method
+- Media threshold chosen on the samples
+- Review of the investment and platform rules

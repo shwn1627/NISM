@@ -3,6 +3,7 @@ from typing import Optional
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
+from common import module_result
 from modules.investment import analyze_text
 from modules.platform_check import analyze_platform
 from modules.media_model import analyze_media
@@ -11,7 +12,7 @@ from mocks import mock_identity
 from media_utils import process_upload
 from store import save_report, load_report
 
-app = FastAPI(title="NiveSHAK", description="A tool to detect fraudulent investment promotions.", version="0.1.0")
+app = FastAPI(title="Niveshak", description="A tool to detect fraudulent investment promotions.", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -19,6 +20,8 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
 @app.on_event("startup")
 def warm_up():
     try:
@@ -27,9 +30,9 @@ def warm_up():
     except Exception as err:
         print("Model warm-up skipped:", err)
 
+
 DISCLAIMER = ("This report shows indicators, evidence and limitations. It is not a legal "
               "or regulatory finding and cannot prove that anything is fraudulent.")
-
 
 PRECAUTIONS = [
     "Do not pay or share personal or banking details yet.",
@@ -37,6 +40,22 @@ PRECAUTIONS = [
     "Check the adviser on SEBI's official registry before any payment.",
     "If you already paid, contact your bank and report at cybercrime.gov.in or call 1930.",
 ]
+
+MAX_TEXT = 20000
+MAX_URL = 2000
+MAX_REG = 30
+
+
+def check_inputs(has_file, text, url, registration_no):
+    if not (has_file or text.strip() or url.strip() or registration_no.strip()):
+        raise HTTPException(status_code=400,
+                            detail="Add an image, video, text, link or registration number to check.")
+    if len(text) > MAX_TEXT:
+        raise HTTPException(status_code=413, detail=f"Text is longer than {MAX_TEXT:,} characters.")
+    if len(url) > MAX_URL:
+        raise HTTPException(status_code=413, detail="That link is too long to be a normal web address.")
+    if len(registration_no) > MAX_REG:
+        raise HTTPException(status_code=413, detail="That registration number is too long.")
 
 
 @app.get("/health")
@@ -65,11 +84,15 @@ def analyze_platform_endpoint(url: str = Form(""), registration_no: str = Form("
 def analyze_combined(file: Optional[UploadFile] = File(None),
                      text: str = Form(""), url: str = Form(""),
                      registration_no: str = Form("")):
-    frames = []
-    if file is not None and file.filename:
-        frames = process_upload(file)
+    has_file = bool(file is not None and file.filename)
+    check_inputs(has_file, text, url, registration_no)
 
-    media = analyze_media(frames)
+    frames = process_upload(file) if has_file else []
+
+    if frames:
+        media = analyze_media(frames)
+    else:
+        media = module_result("media", "not_run", ["No image or video was submitted."])
 
     modules = {
         "media": media,
