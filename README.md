@@ -1,61 +1,147 @@
-# Niveshak (working name)
+<p align="center">
+  <img src="docs/banner.svg" alt="Niveshak: verify the identity, validate the opportunity, protect the investor" width="100%">
+</p>
 
-**An investor-safety tool that checks investment promotions before you pay.**
+<h3 align="center">Check an investment promotion before you pay.</h3>
 
-Scam promotions often combine a manipulated video, a fabricated endorsement by a well-known person, and a platform that cannot be verified. Each of these normally needs a different tool. This project brings the checks into one pre-investment report that explains *why* something looks risky and what to verify next.
+<p align="center">
+  One explainable report across media authenticity, endorsement, scam wording and platform credibility.<br>
+  <em>Niveshak (निवेशक) means "investor".</em>
+</p>
 
-> It reports indicators, evidence, confidence and limitations. It is **not** a legal or regulatory finding, and it cannot prove that media, an endorsement or a platform is fraudulent.
+<p align="center">
+  <img src="https://img.shields.io/badge/NISM-Ideathon-0E2238" alt="NISM Ideathon">
+  <img src="https://img.shields.io/badge/Track-Digital%20Safety%20%26%20Responsible%20AI-2D5BFF" alt="Track">
+  <img src="https://img.shields.io/badge/Stage-MVP-17805F" alt="Stage: MVP">
+  <br>
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white" alt="Python">
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB" alt="React">
+  <img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" alt="Vite">
+  <img src="https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white" alt="PyTorch">
+  <img src="https://img.shields.io/badge/OpenCV-5C3EE8?logo=opencv&logoColor=white" alt="OpenCV">
+</p>
 
-Built for the NISM Ideathon (Digital Safety and Responsible AI).
+<p align="center">
+  <a href="#the-problem">Problem</a> ·
+  <a href="#what-niveshak-does">Solution</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#designed-to-be-trusted">Responsible AI</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#roadmap">Roadmap</a>
+</p>
 
-## What it checks
+---
 
-| Check | Question it answers | Status |
-|---|---|---|
-| Media authenticity | Does the image or video show signs of manipulation? | Working with a pretrained model (experimental) |
-| Endorsement | Is the named person or institution backed by a trusted reference? | Not connected yet. The report lists it as not checked |
-| Investment claims | Does the wording match known scam patterns? | Working (transparent rules) |
-| Platform and intermediary | Does the link look suspicious? Can the adviser be verified? | URL heuristics and registration-format check; registry lookup is manual |
+## The problem
 
-The four findings stay separate on purpose. A manipulated video, a fabricated endorsement and a suspicious offer are related but not interchangeable.
+Investment scams rarely rely on one trick. A convincing promotion appears to feature a well-known personality or institution, the media may be manipulated, the endorsement fabricated, and the link leads to a platform nobody has verified.
+
+| Stage | What the investor experiences |
+|---|---|
+| **Attraction** | A persuasive advertisement or video appears |
+| **Impersonation** | A public figure, expert or institution seems to endorse it |
+| **Redirection** | The promotion points to a website, group, form or chat |
+| **Manipulation** | Fabricated profits, testimonials and "guaranteed" returns build confidence |
+| **Payment** | The investor transfers money or shares sensitive details |
+| **Loss** | Withdrawals are blocked, more payments are demanded, contact disappears |
+
+Today, checking this means juggling separate tools for media authenticity, endorsement claims, scam wording and intermediary registration. Most people never do it, and the moment to check is *before* paying.
+
+## What Niveshak does
+
+Niveshak brings those checks into **one pre-investment workflow**. The investor submits what they received (image, video, text, link, a quoted SEBI registration number) and gets a single report that explains *why* something looks risky and *what to verify next*.
+
+It asks three separate questions and keeps the answers separate, because manipulated media, a fabricated endorsement and a suspicious offer are related but not interchangeable:
+
+| Question | Check | What it looks at | Status |
+|---|---|---|---|
+| Is the **media** authentic? | Media authenticity | Frames sampled from images and videos, scored by a pretrained deepfake classifier | Live (experimental model) |
+| Is the **endorsement** real? | Endorsement check | The named person or institution, compared with curated, dated, sourced references | In development |
+| Is the **offer** credible? | Investment claims | Guaranteed returns, risk-free claims, urgency, pressure tactics, tip-group invitations | Live (transparent rules) |
+| Is the **platform** verifiable? | Platform and adviser | Lookalike and throwaway domains, shortened links, chat redirects, SEBI number format | Live (registry lookup is a manual step) |
+
+> **Positioning.** Niveshak is an investor-safety tool, not a generic deepfake detector. It does not claim to prove fraud or identity from media alone.
+
+## Product tour
+
+<p align="center">
+  <img src="docs/screenshots/home.png" alt="Niveshak submission screen" width="48%">
+  <img src="docs/screenshots/report.png" alt="Niveshak report with risk dial and findings" width="48%">
+</p>
+
+- **Risk dial and evidence strip:** see the overall level and exactly which checks ran (solid) and which did not (hatched).
+- **Findings per check:** status, the specific indicators, and a "what this check cannot tell you" section.
+- **Flagged wording highlighted** in the text the user pasted.
+- **Next steps:** concrete precautions before any payment.
+- **Reports you can reopen and share:** every report gets an ID, plus copy-summary, copy-link and print or save as PDF.
 
 ## How it works
 
+```mermaid
+flowchart LR
+    A["Investor receives a promotion"] --> B["Submit image or video, text, link, SEBI number"]
+    B --> C1["Media authenticity"]
+    B --> C2["Endorsement check"]
+    B --> C3["Investment claims"]
+    B --> C4["Platform and adviser"]
+    C1 --> D{"Risk engine"}
+    C2 --> D
+    C3 --> D
+    C4 --> D
+    D --> E["Explainable report: indicators, sources, limits, next steps"]
 ```
- User input                 Backend (FastAPI)                           Output
- ----------                 -----------------                           ------
- image / video  ──┐     ┌─ validate + extract frames ─┐
- promo text     ──┼──►  │  media analysis             │
- website link   ──┤     │  endorsement check          ├─► risk engine ─► saved report
- SEBI reg. no.  ──┘     │  investment-claim rules     │   (transparent     (indicators,
-                        └─ platform / URL checks ─────┘    rules)           sources,
-                                                                           limitations,
-                                                                           next steps)
-```
 
-**Risk engine.** Each check returns a risk contribution from 0 to 100. The engine combines them using illustrative weights (media 35%, endorsement 25%, investment claims 25%, platform 15%). Weights are not yet calibrated.
+### The risk engine
 
-Two rules protect against false reassurance:
-- **A check that did not run is never counted as safe.** Its weight is removed, the rest are rescaled, and the report shows how much evidence was actually available.
-- **A low score based on little evidence** is shown as "insufficient evidence", not "low risk".
+Each check returns a risk contribution from 0 to 100. The engine combines them with transparent rules, not a generative model.
 
-A single very strong signal also escalates the overall level, so it cannot be diluted by other checks.
+| Dimension | Illustrative weight |
+|---|---|
+| Media authenticity | 35% |
+| Endorsement | 25% |
+| Investment claims | 25% |
+| Platform and adviser | 15% |
 
-## Using the app
-- Upload an image or video (drag and drop), paste the promotion text, add the link and any SEBI registration number quoted.
-- Try one of the three built-in examples: a simulated scam ad, an honest fund notice, or a lookalike link.
-- The report shows a risk dial, an evidence strip (which checks ran and which did not), findings per check with what each check cannot tell you, and steps to take before paying.
-- Flagged wording is highlighted in the text you pasted.
-- Every report gets an ID in the address bar so it can be reopened. Copy a plain-text summary, copy the link, or print or save the report as PDF.
-- Recent checks are listed in your own browser only.
+The weights are illustrative starting points to be calibrated on test data. Three safeguards keep the output honest:
+
+1. **A check that did not run is never counted as safe.** Its weight is removed, the rest are rescaled, and the report shows how much evidence was actually available.
+2. **A low score built on little evidence** is reported as "not enough evidence", not "low risk".
+3. **One very strong signal escalates the overall level**, so other checks cannot dilute it.
+
+## Designed to be trusted
+
+| Niveshak says | Niveshak never says |
+|---|---|
+| "Potentially manipulated" | "Confirmed fake" |
+| "Unverified" or "not verified" | "Confirmed fraud" |
+| "Suspicious indicators detected" | "Safe" or "verified" without a source |
+| "Not checked" | A reassuring score for a check that did not run |
+
+- **Indicators, not verdicts.** Every report lists evidence, confidence and limitations. It is not a legal or regulatory finding.
+- **Unverified is not fraudulent.** No match in a trusted source is reported as unverified.
+- **Model scores are not probabilities.** A model's confidence is kept separate from any likelihood of fraud.
+- **Transparent rules.** Every flag shows the words or signals that triggered it.
+- **No face recognition.** Face similarity is never used to establish who someone is.
+- **Privacy by design.** Uploaded files are validated, processed and deleted immediately. Saved reports hold findings only, never the file or the pasted text.
+- **Sourced references.** Trusted references carry a source link and the date checked.
+
+## Who it serves
+
+**Primary user:** the retail investor, at the moment before a payment.
+
+**Wider ecosystem this is designed with in mind:** SEBI and exchanges, banks and payment providers, registered intermediaries, social platforms and cybercrime authorities.
 
 ## Tech stack
-- **Backend:** Python, FastAPI, OpenCV, SQLite
-- **Media model:** [`prithivMLmods/deepfake-detector-model-v1`](https://huggingface.co/prithivMLmods/deepfake-detector-model-v1) (Apache-2.0) via PyTorch and Hugging Face transformers
-- **Frontend:** React, Vite
-- **Planned:** OCR for text inside images
 
-## Getting started
+| Layer | Technology |
+|---|---|
+| Backend | Python, FastAPI, OpenCV, SQLite |
+| Media model | [`prithivMLmods/deepfake-detector-model-v1`](https://huggingface.co/prithivMLmods/deepfake-detector-model-v1) (Apache-2.0) via PyTorch and Hugging Face transformers |
+| Frontend | React, Vite |
+| Planned | OCR for text inside images |
+
+## Quick start
 
 You need Python 3.10 or newer (3.12 recommended), Node.js 18 or newer, and Git.
 
@@ -73,7 +159,7 @@ pip install -r requirements.txt
 uvicorn main:app --reload --port 8000
 ```
 The model (about 370 MB) downloads from Hugging Face on first run, so the first start needs internet and takes a few minutes.
-Interactive API page: http://localhost:8000/docs
+Interactive API docs: http://localhost:8000/docs
 
 **Frontend** (terminal 2)
 ```bash
@@ -81,22 +167,24 @@ cd frontend
 npm install
 npm run dev
 ```
-Open http://localhost:5173
+Open http://localhost:5173 and try one of the built-in examples.
 
 ## API
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/health` | Server check |
-| POST | `/analyze/combined` | Run all available checks and return a saved report (file, text, url, registration_no) |
-| POST | `/analyze/investment` | Screen promotional text |
-| POST | `/analyze/platform` | Check a URL and registration number |
-| POST | `/analyze/frames` | Validate a file and report extracted frames |
-| GET | `/reports/{id}` | Reopen a saved report |
+| `GET` | `/health` | Server check |
+| `POST` | `/analyze/combined` | Run all available checks and return a saved report (`file`, `text`, `url`, `registration_no`) |
+| `POST` | `/analyze/investment` | Screen promotional text |
+| `POST` | `/analyze/platform` | Check a URL and registration number |
+| `POST` | `/analyze/frames` | Validate a file and report extracted frames |
+| `GET` | `/reports/{id}` | Reopen a saved report |
 
-Every module returns the same structure: `status`, `indicators`, `risk`, `confidence`, `sources`, `limitations`. A check that did not run has `status: "not_run"` and `risk: null`.
+Every module returns the same structure (`status`, `indicators`, `risk`, `confidence`, `sources`, `limitations`). A check that did not run has `status: "not_run"` and `risk: null`.
 
-**Example response (shortened, values illustrative)**
+<details>
+<summary>Example response (shortened, values illustrative)</summary>
+
 ```json
 {
   "id": "a1b2c3d4e5",
@@ -112,68 +200,74 @@ Every module returns the same structure: `status`, `indicators`, `risk`, `confid
   }
 }
 ```
+</details>
 
-## Evaluation
-- **Text and link rules:** 20 simulated promotions (10 scam-style, 10 honest) in `backend/tests/cases.csv`, scored by `backend/evaluate.py`. Initial run: 9 of 10 scam-style flagged, 0 of 10 honest flagged. The set is small and written by the team, so it shows how the rules behave, not real-world accuracy. One scam-style case with no scam wording was missed.
-- **Media model:** the author's published accuracy is measured on the author's own images and is not our result. Evaluation on our own labelled real and fake samples, including compressed copies, is in progress.
+## Evaluation and transparency
 
-## Responsible AI
+| What | Result | How to read it |
+|---|---|---|
+| Wording and link rules | On 20 simulated promotions (10 scam-style, 10 honest), 9 of 10 scam-style were flagged and 0 of 10 honest ones | A small, team-written set. It shows how the rules behave, not real-world accuracy. The one miss contained no scam wording at all |
+| Media model | Evaluation on our own labelled real and fake samples, including compressed copies, is in progress | The model author's published accuracy was measured on the author's own images and is not our result |
 
-- **Wording:** results say "potentially manipulated", "unverified" or "suspicious indicators". They never say "confirmed fake" or "confirmed fraud".
-- **Unverified is not fraud:** an endorsement or registration with no matching trusted source is reported as unverified.
-- **No face recognition:** the tool never uses face similarity to establish who someone is.
-- **Privacy:** uploaded files are validated, processed and deleted immediately. Saved reports contain findings only, not the file or the pasted text.
-- **Transparent rules:** every flag shows the exact words or signals that triggered it. A generative model never decides fraud.
-- **Limits stated in every report:** each check lists what it cannot tell the user.
-- **Sources recorded:** references carry a source link and the date they were checked.
+Scripts and cases live in `backend/evaluate.py` and `backend/tests/cases.csv`. We do not report impact figures that we have not measured.
 
-## Known limitations
-- The endorsement check is not connected yet, so reports show it as not checked.
-- The deepfake model is experimental, scores single frames only, and has not been validated on compressed social-media scam videos. A model score is not the probability that media is fake.
-- Risk weights are illustrative and not calibrated.
-- Scam wording is detected with keyword patterns, which can miss new phrasing and can flag legitimate marketing. Negated phrases such as "we do not offer guaranteed returns" may be flagged.
-- Text inside images is not read, so wording must be pasted.
+## Scope and current boundaries
+
+- The endorsement check is under development, so reports currently list it as *not checked*.
+- The deepfake model is experimental, scores single frames, and has not yet been validated on compressed social-media videos.
+- Risk weights are illustrative and not yet calibrated.
+- Scam wording is detected with keyword patterns, which can miss new phrasing and can flag legitimate marketing.
+- Text inside images is not read yet, so promotional wording is pasted in.
 - SEBI registration is checked for format only. Users are pointed to the official lookup.
-- URL checks are offline heuristics and do not use domain-age or reputation data.
+- URL checks are offline heuristics without domain-age or reputation data.
 - No audio analysis.
 
-## Project structure
+## Roadmap
+
+| Now | Next | Later |
+|---|---|---|
+| Backend, frontend, saved reports | Endorsement check with verified, sourced references | Calibrated risk weights |
+| Risk engine with honest missing-check handling | Media model evaluation on labelled samples | OCR on images and video frames |
+| Upload validation and frame extraction | Threshold tuning on our own data | Speech and audio analysis |
+| Pretrained deepfake model integrated | Demo walkthrough and recording | Stronger registry-verification workflow |
+| Wording and link rules with an evaluation script | | |
+
+## Repository layout
+
 ```
 NISM/
 ├── backend/
-│   ├── main.py               API endpoints
-│   ├── risk.py               risk engine
-│   ├── common.py             shared result format
-│   ├── media_utils.py        upload validation and frame extraction
-│   ├── store.py              report storage (SQLite)
-│   ├── mocks.py              placeholders for checks not yet connected
-│   ├── evaluate.py           evaluation of text and link rules
+│   ├── main.py                 API endpoints
+│   ├── risk.py                 risk engine
+│   ├── common.py               shared result format
+│   ├── media_utils.py          upload validation, frame extraction
+│   ├── store.py                report storage (SQLite)
+│   ├── mocks.py                placeholder for the endorsement check
+│   ├── evaluate.py             evaluation of wording and link rules
 │   ├── requirements.txt
-│   ├── tests/cases.csv       20 simulated promotions
+│   ├── tests/cases.csv         20 simulated promotions
 │   └── modules/
-│       ├── investment.py     scam-wording rules
-│       ├── platform_check.py URL and registration checks
-│       └── media_model.py    deepfake model wrapper
+│       ├── investment.py       scam-wording rules
+│       ├── platform_check.py   URL and registration checks
+│       └── media_model.py      deepfake model wrapper
 ├── frontend/
-│   └── src/ (App.jsx, api.js, index.css, main.jsx)
-├── NOTES.md                  working notes and progress
+│   └── src/                    React app
+├── docs/                       banner and screenshots
+├── NOTES.md                    working notes and progress
 └── README.md
 ```
 
-## Roadmap
-- [x] Backend, frontend and report storage
-- [x] Risk engine with honest handling of missing checks
-- [x] Upload validation and frame extraction
-- [x] Pretrained deepfake model integrated
-- [x] Evaluation script for text and link rules
-- [ ] Endorsement check with verified trusted references (sources and dates)
-- [ ] Evaluation of the media model on labelled real and fake samples
-- [ ] Calibrated risk weights
-- [ ] Optional: OCR on images and video frames, speech/audio analysis
-
 ## Team
-- **Member 1:** AI/ML and fraud intelligence
-- **Member 2:** backend, frontend and integration
+
+| | Role |
+|---|---|
+| **Member 1** | AI/ML and fraud intelligence |
+| **Shawn** | Backend, frontend and integration |
+
+## Acknowledgements
+
+The deepfake classifier is the work of its author, [prithivMLmods](https://huggingface.co/prithivMLmods/deepfake-detector-model-v1), released under Apache-2.0. Built for the NISM Ideathon on Digital Safety and Responsible AI.
 
 ## Disclaimer
-This is an educational prototype. Results are automated indicators, not legal, regulatory or investment advice. If you have paid money to a suspicious scheme, contact your bank and report at cybercrime.gov.in or call 1930.
+
+Niveshak is an educational prototype. Results are automated indicators, not legal, regulatory or investment advice. If you have paid money to a suspicious scheme, contact your bank and report at [cybercrime.gov.in](https://cybercrime.gov.in) or call **1930**.
