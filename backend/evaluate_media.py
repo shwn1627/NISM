@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 """Evaluate the existing media model from a licensed, labelled CSV manifest."""
 
 import argparse
@@ -240,6 +241,222 @@ def main():
     report_path = write_report(Path(args.output_dir), predictions)
     print(f"Evaluation report written to {report_path.resolve()}")
     print(f"Per-file predictions written to {(Path(args.output_dir) / 'predictions.csv').resolve()}")
+=======
+"""Evaluate prithivMLmods/deepfake-detector-model-v1 on Celeb-DF v2.
+
+Reuses `extract_video_frames` from `media_utils.py` and `predict_frames_fake_prob`
+from `modules/media_model.py`.
+
+Usage:
+    python evaluate_media.py --dataset-dir /path/to/Celeb-DF-v2 --max-frames 8 --limit 50
+"""
+
+import argparse
+import json
+from pathlib import Path
+
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+
+from media_utils import VIDEO_EXTENSIONS, extract_video_frames
+from modules.media_model import MODEL_ID, predict_frames_fake_prob
+
+
+def _infer_label_from_path(rel_path: str) -> int | None:
+    """Return 1 for fake (synthesis), 0 for real, or None if unknown."""
+    low = rel_path.lower()
+    if "synthesis" in low or "fake" in low:
+        return 1
+    if "real" in low:
+        return 0
+    return None
+
+
+def load_celeb_df_samples(dataset_dir: Path, limit: int | None = None) -> list[tuple[Path, int, str]]:
+    """Load (video_path, y_true_fake, subset_name) pairs from Celeb-DF v2.
+
+    y_true_fake: 1 = fake (Celeb-synthesis), 0 = real (Celeb-real / YouTube-real).
+    Note: Celeb-DF v2's List_of_testing_videos.txt uses 1=real, 0=fake, so we
+    normalize using directory names / inverted test-list convention.
+    """
+    samples: list[tuple[Path, int, str]] = []
+    test_list = dataset_dir / "List_of_testing_videos.txt"
+
+    if test_list.exists():
+        for raw_line in test_list.read_text(encoding="utf-8", errors="ignore").splitlines():
+            parts = raw_line.strip().split()
+            if len(parts) < 2:
+                continue
+            raw_label_str, rel_path = parts[0], parts[1]
+            video_path = dataset_dir / rel_path
+            if not video_path.exists():
+                continue
+
+            inferred = _infer_label_from_path(rel_path)
+            if inferred is not None:
+                y_fake = inferred
+            else:
+                # Celeb-DF v2 official list convention: 1 = real, 0 = fake
+                y_fake = 0 if raw_label_str == "1" else 1
+
+            subset = Path(rel_path).parts[0] if Path(rel_path).parts else "unknown"
+            samples.append((video_path, y_fake, subset))
+    else:
+        for video_path in sorted(dataset_dir.rglob("*")):
+            if video_path.suffix.lower() not in VIDEO_EXTENSIONS:
+                continue
+            rel = str(video_path.relative_to(dataset_dir))
+            inferred = _infer_label_from_path(rel)
+            if inferred is None:
+                continue
+            subset = video_path.relative_to(dataset_dir).parts[0]
+            samples.append((video_path, inferred, subset))
+
+    if limit is not None and limit > 0:
+        # Stratified slice when possible so both real and fake appear in --limit runs
+        reals = [s for s in samples if s[1] == 0]
+        fakes = [s for s in samples if s[1] == 1]
+        half = limit // 2
+        selected = reals[:half] + fakes[: (limit - min(len(reals), half))]
+        if len(selected) < limit:
+            remaining = [s for s in samples if s not in selected]
+            selected.extend(remaining[: limit - len(selected)])
+        return selected
+
+    return samples
+
+
+def evaluate(
+    dataset_dir: Path,
+    max_frames: int = 8,
+    aggregation: str = "mean",
+    threshold: float = 0.5,
+    limit: int | None = None,
+    output_path: Path | None = None,
+) -> dict:
+    samples = load_celeb_df_samples(dataset_dir, limit=limit)
+    if not samples:
+        raise SystemExit(
+            f"No Celeb-DF v2 videos found in {dataset_dir}. "
+            "Expected List_of_testing_videos.txt or Celeb-real/Celeb-synthesis/YouTube-real folders."
+        )
+
+    print(f"Model: {MODEL_ID}")
+    print(f"Samples loaded: {len(samples)} (real={sum(1 for _, y, _ in samples if y == 0)}, fake={sum(1 for _, y, _ in samples if y == 1)})")
+    print(f"Settings: max_frames={max_frames}, aggregation={aggregation}, threshold={threshold}")
+
+    y_true: list[int] = []
+    y_score: list[float] = []
+    y_pred: list[int] = []
+    per_video: list[dict] = []
+    failures: list[dict] = []
+
+    for idx, (video_path, label, subset) in enumerate(samples, start=1):
+        try:
+            frames = extract_video_frames(str(video_path), max_frames=max_frames)
+            res = predict_frames_fake_prob(frames, aggregation=aggregation)
+            fake_prob = float(res["fake_prob"])
+            pred = 1 if fake_prob >= threshold else 0
+
+            y_true.append(label)
+            y_score.append(fake_prob)
+            y_pred.append(pred)
+            per_video.append(
+                {
+                    "video": str(video_path.relative_to(dataset_dir)),
+                    "subset": subset,
+                    "y_true_fake": label,
+                    "fake_prob": fake_prob,
+                    "y_pred_fake": pred,
+                    "frames_sampled": len(frames),
+                }
+            )
+        except Exception as exc:  # noqa: BLE001
+            failures.append({"video": str(video_path), "error": str(exc)})
+
+        if idx % 25 == 0 or idx == len(samples):
+            print(f"Processed {idx}/{len(samples)} videos...")
+
+    acc = accuracy_score(y_true, y_pred)
+    prec = precision_score(y_true, y_pred, zero_division=0)
+    rec = recall_score(y_true, y_pred, zero_division=0)
+    f1 = f1_score(y_true, y_pred, zero_division=0)
+    cm = confusion_matrix(y_true, y_pred, labels=[0, 1]).tolist()
+    auc = roc_auc_score(y_true, y_score) if len(set(y_true)) == 2 else None
+
+    subset_stats = {}
+    for subset_name in sorted({r["subset"] for r in per_video}):
+        rows = [r for r in per_video if r["subset"] == subset_name]
+        correct = sum(1 for r in rows if r["y_true_fake"] == r["y_pred_fake"])
+        subset_stats[subset_name] = {
+            "count": len(rows),
+            "accuracy": round(correct / len(rows), 4),
+            "mean_fake_prob": round(sum(r["fake_prob"] for r in rows) / len(rows), 4),
+        }
+
+    summary = {
+        "model_id": MODEL_ID,
+        "dataset_dir": str(dataset_dir),
+        "evaluated": len(y_true),
+        "failed": len(failures),
+        "max_frames": max_frames,
+        "aggregation": aggregation,
+        "threshold": threshold,
+        "metrics": {
+            "accuracy": round(float(acc), 4),
+            "precision": round(float(prec), 4),
+            "recall": round(float(rec), 4),
+            "f1": round(float(f1), 4),
+            "roc_auc": round(float(auc), 4) if auc is not None else None,
+            "confusion_matrix_real0_fake1": cm,
+        },
+        "subset_breakdown": subset_stats,
+        "failures": failures,
+    }
+
+    print("\n=== Celeb-DF v2 Evaluation Summary ===")
+    print(json.dumps(summary, indent=2))
+
+    if output_path:
+        output_path.write_text(
+            json.dumps({**summary, "videos": per_video}, indent=2),
+            encoding="utf-8",
+        )
+        print(f"\nSaved detailed results to {output_path}")
+
+    return summary
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Evaluate NiveshaQ deepfake model on Celeb-DF v2.")
+    parser.add_argument("--dataset-dir", type=Path, required=True, help="Path to Celeb-DF v2 root folder")
+    parser.add_argument("--max-frames", type=int, default=8, help="Frames sampled per video (default: 8)")
+    parser.add_argument(
+        "--aggregation",
+        choices=["mean", "max", "top_k"],
+        default="mean",
+        help="Frame-to-video probability aggregation (default: mean)",
+    )
+    parser.add_argument("--threshold", type=float, default=0.5, help="Fake probability threshold (default: 0.5)")
+    parser.add_argument("--limit", type=int, default=None, help="Optional max videos for quick test runs")
+    parser.add_argument("--output", type=Path, default=None, help="Optional JSON output path")
+    args = parser.parse_args()
+
+    evaluate(
+        dataset_dir=args.dataset_dir,
+        max_frames=args.max_frames,
+        aggregation=args.aggregation,
+        threshold=args.threshold,
+        limit=args.limit,
+        output_path=args.output,
+    )
+>>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
 
 
 if __name__ == "__main__":

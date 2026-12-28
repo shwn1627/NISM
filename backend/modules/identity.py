@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 """Conservative identity-association checks against a local, curated database."""
 
 import json
@@ -368,4 +369,480 @@ def analyze_identity(text):
         limitations=LIMITATIONS + data_limitations,
         sources=cited_sources,
         matches=matches,
+=======
+from datetime import datetime, timezone
+import re
+from common import module_result
+
+REGULATORY_INSTITUTIONS = [
+    {
+        "name": "Securities and Exchange Board of India (SEBI)",
+        "aliases": ["sebi", "securities and exchange board of india"],
+        "url": "https://www.sebi.gov.in/",
+    },
+    {
+        "name": "Reserve Bank of India (RBI)",
+        "aliases": ["rbi", "reserve bank of india"],
+        "url": "https://www.rbi.org.in/",
+    },
+    {
+        "name": "National Stock Exchange of India (NSE)",
+        "aliases": ["nse", "nseindia"],
+        "url": "https://www.nseindia.com/",
+    },
+    {
+        "name": "BSE India",
+        "aliases": ["bse", "bseindia"],
+        "url": "https://www.bseindia.com/",
+    },
+]
+
+# Professional designations (must be separated from person names)
+DESIGNATION_RE = re.compile(
+    r"\b((?:Chief|Senior|Lead|Head|Principal|Managing|Executive)\s+(?:[A-Z][A-Za-z]{1,}\s+){0,2}"
+    r"(?:Strategist|Analyst|Officer|Director|Partner|Advisor|Adviser|Trader|Manager|Architect|Consultant)|"
+    r"CEO|CFO|CTO|COO|Founder|Co-Founder|Managing Director)\b"
+)
+DESIGNATION_WORDS = {
+    "chief",
+    "senior",
+    "lead",
+    "head",
+    "principal",
+    "managing",
+    "executive",
+    "strategist",
+    "analyst",
+    "officer",
+    "director",
+    "partner",
+    "advisor",
+    "adviser",
+    "trader",
+    "manager",
+    "architect",
+    "consultant",
+    "founder",
+    "ceo",
+    "cfo",
+    "cto",
+    "coo",
+}
+
+ENTITY_CANDIDATE_RE = re.compile(
+    r"\b([A-Z][A-Za-z]{1,}(?:[ \t]+[A-Z][A-Za-z]{1,}){1,3})\b"
+)
+
+ORG_KEYWORDS = {
+    "fintech",
+    "capital",
+    "technologies",
+    "technology",
+    "tech",
+    "solutions",
+    "ventures",
+    "advisors",
+    "advisory",
+    "securities",
+    "broking",
+    "investments",
+    "investment",
+    "holdings",
+    "group",
+    "corp",
+    "corporation",
+    "ltd",
+    "limited",
+    "llp",
+    "pvt",
+    "inc",
+    "bank",
+    "fund",
+    "funds",
+    "labs",
+    "finance",
+    "financial",
+    "global",
+    "enterprise",
+    "enterprises",
+}
+
+MARKETING_WORDS = {
+    "trading",
+    "secret",
+    "secrets",
+    "revealed",
+    "experience",
+    "needed",
+    "signal",
+    "signals",
+    "guaranteed",
+    "guarantee",
+    "success",
+    "return",
+    "returns",
+    "profit",
+    "profits",
+    "daily",
+    "risk",
+    "zero",
+    "free",
+    "limited",
+    "availability",
+    "spots",
+    "slots",
+    "seats",
+    "offer",
+    "join",
+    "wealth",
+    "accelerator",
+    "special",
+    "register",
+    "click",
+    "visit",
+    "instant",
+    "crypto",
+    "forex",
+    "stock",
+    "stocks",
+    "market",
+    "markets",
+    "income",
+    "bonus",
+    "strategy",
+    "system",
+    "method",
+    "course",
+    "webinar",
+    "exclusive",
+    "official",
+    "approved",
+    "verified",
+    "assured",
+    "whatsapp",
+    "telegram",
+    "vip",
+    "today",
+    "only",
+    "now",
+    "hurry",
+    "last",
+    "chance",
+    "money",
+    "double",
+    "fast",
+    "easy",
+    "smart",
+    "bot",
+    "sebi",
+    "rbi",
+    "nse",
+    "bse",
+    "reg",
+    "fake",
+    "test",
+    "no",
+    "with",
+    "and",
+    "for",
+    "the",
+    "your",
+}
+
+# Relationship cue patterns mapped to explicit relationship types
+RELATIONSHIP_PATTERNS = [
+    (
+        "regulatory_approval",
+        re.compile(
+            r"\b((?:SEBI|RBI|NSE|BSE|government)\s+(?:approved|verified|guaranteed|endorsed|certified|backed)"
+            r"|(?:endorsed|approved|certified|backed)\s+by\s+(?:SEBI|RBI|NSE|BSE))\b",
+            re.I,
+        ),
+    ),
+    (
+        "brand_endorsement",
+        re.compile(
+            r"\b((?i:endorsed|recommended|backed|promoted|featured)\s+(?i:by)[ \t]+[A-Z][A-Za-z]+(?:[ \t]+[A-Z][A-Za-z]+){1,2})\b"
+        ),
+    ),
+    (
+        "partnership",
+        re.compile(
+            r"\b((?i:in association with|partnered with|official partner of)[ \t]+[A-Z][A-Za-z]+(?:[ \t]+[A-Z][A-Za-z]+){0,3})\b"
+        ),
+    ),
+    (
+        "investment_recommendation",
+        re.compile(
+            r"\b([A-Z][A-Za-z]+(?:[ \t]+[A-Z][A-Za-z]+){1,2}[ \t]+(?i:recommends|advises|tips|picks))\b"
+        ),
+    ),
+    (
+        "company_investment",
+        re.compile(
+            r"\b([A-Z][A-Za-z]+(?:[ \t]+[A-Z][A-Za-z]+){1,2}[ \t]+(?i:invested in|backs|funded)[ \t]+[A-Z][A-Za-z]+(?:[ \t]+[A-Z][A-Za-z]+){0,3})\b"
+        ),
+    ),
+]
+
+LIMITATIONS = [
+    "Trusted reference database contains only core official institutions; individual people and private firms are not verified automatically.",
+    "Unverified means supporting evidence was not found; it is not proof of fraud.",
+]
+
+
+def _classify_candidate(phrase: str) -> str:
+    """Classify a capitalized phrase as 'org', 'person', or 'ignore'."""
+    words = phrase.split()
+    lower_words = [w.lower() for w in words]
+
+    # Exclude designations from person/org classification
+    if any(w in DESIGNATION_WORDS for w in lower_words):
+        return "ignore"
+
+    if any(w in ORG_KEYWORDS for w in lower_words):
+        non_org_marketing = sum(1 for w in lower_words if w in MARKETING_WORDS)
+        if non_org_marketing >= 1 and not any(
+            w in {"fintech", "capital", "technologies", "ventures", "securities", "broking", "holdings", "corp", "ltd", "llp", "pvt", "inc", "labs"}
+            for w in lower_words
+        ):
+            return "ignore"
+        return "org"
+
+    if any(w in MARKETING_WORDS for w in lower_words):
+        return "ignore"
+
+    if 2 <= len(words) <= 3 and all(w.isalpha() and len(w) >= 2 for w in words):
+        return "person"
+
+    return "ignore"
+
+
+def analyze_identity(text: str = "") -> dict:
+    """Extract people, designations, organisations, institutions, and verified/unverified relationships."""
+    text = (text or "").strip()
+    if not text:
+        return module_result(
+            "identity",
+            "not_run",
+            ["No text provided."],
+            limitations=LIMITATIONS,
+            identified_people=[],
+            identified_designations=[],
+            identified_organisations=[],
+            institutions_mentioned=[],
+            claimed_associations=[],
+            claimed_relationships=[],
+        )
+
+    date_checked = datetime.now(timezone.utc).date().isoformat()
+    lowered = text.lower()
+
+    institutions_mentioned: list[str] = []
+    sources: list[dict] = []
+    for ref in REGULATORY_INSTITUTIONS:
+        if any(re.search(rf"\b{re.escape(alias)}\b", lowered) for alias in ref["aliases"]):
+            institutions_mentioned.append(ref["name"])
+            sources.append({"name": ref["name"], "url": ref["url"]})
+
+    # 1. Extract designations separately
+    identified_designations: list[str] = []
+    for m in DESIGNATION_RE.finditer(text):
+        desig = " ".join(m.group(0).split())
+        if desig not in identified_designations:
+            identified_designations.append(desig)
+
+    # 2. Extract people and private organisations
+    identified_people: list[str] = []
+    identified_organisations: list[str] = []
+    for m in ENTITY_CANDIDATE_RE.finditer(text):
+        candidate = " ".join(m.group(1).split())
+        kind = _classify_candidate(candidate)
+        if kind == "org":
+            if candidate not in identified_organisations:
+                identified_organisations.append(candidate)
+        elif kind == "person":
+            if candidate not in identified_people:
+                identified_people.append(candidate)
+
+    # 3. Extract explicit relationships and deduplicate by (relationship_type, entity, organisation, claim_norm)
+    claimed_relationships: list[dict] = []
+    seen_rel_keys: set[tuple[str, str, str, str]] = set()
+    primary_org = identified_organisations[0] if identified_organisations else None
+
+    def add_relationship(
+        *,
+        entity: str,
+        person: str | None,
+        organisation: str | None,
+        relationship_type: str,
+        claim: str,
+        status: str,
+        supporting_source: dict | None,
+        explanation: str,
+    ) -> None:
+        key = (
+            relationship_type,
+            (entity or "").lower(),
+            (organisation or "").lower(),
+            " ".join(claim.split()).lower(),
+        )
+        if key in seen_rel_keys:
+            return
+        seen_rel_keys.add(key)
+        claimed_relationships.append(
+            {
+                "entity": entity,
+                "person": person,
+                "organisation": organisation,
+                "relationship_type": relationship_type,
+                "claim": claim,
+                "status": status,
+                "supporting_source": supporting_source,
+                "date_checked": date_checked,
+                "explanation": explanation,
+            }
+        )
+
+    for rel_type, rx in RELATIONSHIP_PATTERNS:
+        for m in rx.finditer(text):
+            claim_text = " ".join(m.group(1).split())
+            if rel_type == "regulatory_approval":
+                inst_name = institutions_mentioned[0] if institutions_mentioned else "Regulatory Institution"
+                add_relationship(
+                    entity=inst_name,
+                    person=None,
+                    organisation=primary_org or inst_name,
+                    relationship_type=rel_type,
+                    claim=claim_text,
+                    status="unverified",
+                    supporting_source=sources[0] if sources else None,
+                    explanation=(
+                        "Regulatory approval or endorsement is claimed, but no official registry "
+                        "confirmation is available."
+                    ),
+                )
+            else:
+                person_match = next((p for p in identified_people if p in claim_text), None)
+                org_match = next((o for o in identified_organisations if o in claim_text), primary_org)
+                entity_label = person_match or org_match or claim_text
+                add_relationship(
+                    entity=entity_label,
+                    person=person_match,
+                    organisation=org_match,
+                    relationship_type=rel_type,
+                    claim=claim_text,
+                    status="unverified",
+                    supporting_source=None,
+                    explanation=(
+                        f"Claimed {rel_type.replace('_', ' ')} could not be verified against trusted references."
+                    ),
+                )
+
+    # 4. Detect employment / professional affiliation when a person appears with a designation and/or organisation
+    if identified_people and (identified_designations or primary_org):
+        for person in identified_people:
+            # Skip if an explicit non-regulatory relationship for this person already exists
+            has_explicit = any(r.get("person") == person for r in claimed_relationships)
+            if has_explicit and not identified_designations:
+                continue
+            desig = identified_designations[0] if identified_designations else None
+            if desig and primary_org:
+                claim_str = f"{person} — {desig}, {primary_org}"
+            elif desig:
+                claim_str = f"{person} — {desig}"
+            else:
+                claim_str = f"{person} affiliated with {primary_org}"
+
+            add_relationship(
+                entity=person,
+                person=person,
+                organisation=primary_org,
+                relationship_type="employment_affiliation",
+                claim=claim_str,
+                status="unverified",
+                supporting_source=None,
+                explanation=(
+                    "Claimed professional affiliation between the named individual and organisation "
+                    "is not confirmed in trusted references."
+                ),
+            )
+    elif identified_people and not claimed_relationships:
+        # Unknown person with no designation/organisation and no explicit endorsement cue
+        for person in identified_people:
+            add_relationship(
+                entity=person,
+                person=person,
+                organisation=None,
+                relationship_type="employment_affiliation",
+                claim=f"Named individual: {person}",
+                status="unverified",
+                supporting_source=None,
+                explanation="Individual is named in the material, with no verified supporting reference.",
+            )
+
+    if (
+        not identified_people
+        and not identified_organisations
+        and not institutions_mentioned
+        and not claimed_relationships
+    ):
+        return module_result(
+            "identity",
+            "no_indicators",
+            ["No explicit person, organisation, or endorsement claims were detected in the available text."],
+            risk=10,
+            limitations=LIMITATIONS,
+            identified_people=[],
+            identified_designations=[],
+            identified_organisations=[],
+            institutions_mentioned=[],
+            claimed_associations=[],
+            claimed_relationships=[],
+        )
+
+    indicators: list[str] = []
+    if identified_people:
+        indicators.append(f"Person(s): {', '.join(identified_people)}")
+    if identified_designations:
+        indicators.append(f"Designation(s): {', '.join(identified_designations)}")
+    if identified_organisations:
+        indicators.append(f"Organisation(s): {', '.join(identified_organisations)}")
+    if institutions_mentioned:
+        has_reg_claim = any(r["relationship_type"] == "regulatory_approval" for r in claimed_relationships)
+        if has_reg_claim:
+            indicators.append(
+                f"Regulatory institution(s) mentioned ({', '.join(institutions_mentioned)}) with unverified approval claim."
+            )
+        else:
+            indicators.append(
+                f"Regulatory institution(s) mentioned ({', '.join(institutions_mentioned)}) — mention alone does not imply endorsement or approval."
+            )
+    for rel in claimed_relationships:
+        indicators.append(
+            f"[{rel['relationship_type']}] {rel['claim']} — {rel['status']} (checked {rel['date_checked']})."
+        )
+
+    # Risk: higher if explicit endorsement/regulatory claim, moderate if unverified person/affiliation, lower if only neutral SEBI mention
+    if any(r["relationship_type"] in ("brand_endorsement", "regulatory_approval") for r in claimed_relationships):
+        risk = 65
+    elif claimed_relationships or identified_people:
+        risk = 55
+    else:
+        risk = 25
+
+    return module_result(
+        "identity",
+        "unverified",
+        indicators,
+        risk=risk,
+        sources=sources,
+        limitations=LIMITATIONS,
+        identified_people=identified_people,
+        identified_designations=identified_designations,
+        identified_organisations=identified_organisations,
+        institutions_mentioned=institutions_mentioned,
+        claimed_associations=[r["claim"] for r in claimed_relationships],
+        claimed_relationships=claimed_relationships,
+>>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
     )

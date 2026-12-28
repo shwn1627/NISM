@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useEffect, useState } from "react";
 import { analyze, getReport } from "./api";
 
@@ -240,8 +241,20 @@ export default function App() {
       setError(err.message);
     }
   }
+=======
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout.jsx'
+import HomePage from './pages/HomePage.jsx'
+import DashboardPage from './pages/DashboardPage.jsx'
+import HistoryPage from './pages/HistoryPage.jsx'
+import ReportPage from './pages/ReportPage.jsx'
+import HowItWorksPage from './pages/HowItWorksPage.jsx'
+import AboutPage from './pages/AboutPage.jsx'
+>>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
 
+function NotFoundPage() {
   return (
+<<<<<<< HEAD
     <>
       <header className="hero">
         <div className="wrap">
@@ -505,3 +518,41 @@ function Finding({ c, m }) {
     </article>
   );
 }
+=======
+    <div className="card">
+      <span className="eyebrow">Page not found</span>
+      <h1>We couldn’t find that page</h1>
+      <p style={{ color: 'var(--text-secondary)', marginBottom: '20px' }}>
+        The link may be outdated or mistyped. You can return to the home page or open the
+        screening dashboard.
+      </p>
+      <div className="btn-row">
+        <Link to="/" className="btn btn-primary">
+          Go to Home
+        </Link>
+        <Link to="/dashboard" className="btn btn-secondary">
+          Open Dashboard
+        </Link>
+      </div>
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/history" element={<HistoryPage />} />
+          <Route path="/reports/:id" element={<ReportPage />} />
+          <Route path="/how-it-works" element={<HowItWorksPage />} />
+          <Route path="/about" element={<AboutPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
+}
+>>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
