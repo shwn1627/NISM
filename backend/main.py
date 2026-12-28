@@ -12,7 +12,8 @@ from risk import aggregate
 from media_utils import process_upload
 from store import save_report, load_report
 
-app = FastAPI(title="NiveshaQ", description="A tool to detect fraudulent investment promotions.", version="0.1.0")
+app = FastAPI(title="NiveshaQ",
+              description="A tool to detect fraudulent investment promotions.", version="0.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -41,9 +42,9 @@ PRECAUTIONS = [
     "If you already paid, contact your bank and report at cybercrime.gov.in or call 1930.",
 ]
 
-MAX_TEXT = 20000
+MAX_TEXT = 50000
 MAX_URL = 2000
-MAX_REG = 30
+MAX_REG = 50
 
 
 def check_inputs(has_file, text, url, registration_no):
@@ -51,11 +52,14 @@ def check_inputs(has_file, text, url, registration_no):
         raise HTTPException(status_code=400,
                             detail="Add an image, video, text, link or registration number to check.")
     if len(text) > MAX_TEXT:
-        raise HTTPException(status_code=413, detail=f"Text is longer than {MAX_TEXT:,} characters.")
+        raise HTTPException(
+            status_code=413, detail=f"Text is longer than {MAX_TEXT:,} characters.")
     if len(url) > MAX_URL:
-        raise HTTPException(status_code=413, detail="That link is too long to be a normal web address.")
+        raise HTTPException(
+            status_code=413, detail="That link is too long to be a normal web address.")
     if len(registration_no) > MAX_REG:
-        raise HTTPException(status_code=413, detail="That registration number is too long.")
+        raise HTTPException(
+            status_code=413, detail="That registration number is too long.")
 
 
 @app.get("/health")
@@ -92,7 +96,8 @@ def analyze_combined(file: Optional[UploadFile] = File(None),
     if frames:
         media = analyze_media(frames)
     else:
-        media = module_result("media", "not_run", ["No image or video was submitted."])
+        media = module_result("media", "not_run", [
+                              "No image or video was submitted."])
 
     modules = {
         "media": media,
