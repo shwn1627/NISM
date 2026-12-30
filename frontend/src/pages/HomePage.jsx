@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CheckCircleIcon,
@@ -53,9 +53,27 @@ export default function HomePage() {
   const [storyStep, setStoryStep] = useState(0)
   const [checklist, setChecklist] = useState([false, false, false, false, false])
   const [readingMode, setReadingMode] = useState('Standard')
+  const [activeJourneyStep, setActiveJourneyStep] = useState(0)
+  const [journeyVisible, setJourneyVisible] = useState(false)
+  const journeyRef = useRef(null)
 
   useEffect(() => {
     document.title = 'NiveshaQ — Pre-Investment Safety Screening'
+  }, [])
+
+  useEffect(() => {
+    const section = journeyRef.current
+    if (!section) return
+    if (typeof IntersectionObserver === 'undefined') return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setJourneyVisible(true)
+        observer.disconnect()
+      }
+    }, { threshold: 0.2 })
+    observer.observe(section)
+    return () => observer.disconnect()
   }, [])
 
   const quiz = [
@@ -92,7 +110,7 @@ export default function HomePage() {
   const readingModeDescription = {
     Simple: 'Simple mode uses everyday words and focuses on the next safe action.',
     Standard: 'Standard mode explains the evidence, its limitations, and suggested next steps.',
-    Research: 'Research mode adds prototype weights and methodology; weights are illustrative, not calibrated.',
+    Research: 'Research mode adds scoring weights and methodology; the weights are not calibrated against real-world outcomes.',
   }[readingMode]
 
   return (
@@ -324,8 +342,11 @@ export default function HomePage() {
       <section className="section playcards-section" aria-labelledby="playcards-heading">
         <div className="section-header">
           <span className="section-kicker">Learn by spotting</span>
-          <h2 id="playcards-heading">Three red flags in plain English</h2>
-          <p>Tap or hover each card. No finance jargon, no hidden test—just practical warning signs.</p>
+          <h2 id="playcards-heading">Three red flags in English and Hindi</h2>
+          <p>
+            Tap or hover each card. These fictional Hindi examples reflect common scam wording;
+            a phrase alone does not prove fraud.
+          </p>
         </div>
         <div className="playcard-grid">
           <article className="playcard playcard-guarantee" tabIndex="0">
@@ -334,6 +355,10 @@ export default function HomePage() {
               <span className="playcard-tag">Promise</span>
             </div>
             <h3>“Guaranteed 10% every month”</h3>
+            <p className="playcard-hindi" lang="hi">
+              <span>हिंदी उदाहरण</span>
+              “हर महीने 10% पक्का मुनाफ़ा—बिना किसी जोखिम के”
+            </p>
             <p className="playcard-answer">Pause: no legitimate investment can guarantee returns every month.</p>
             <div className="playcard-reveal">
               <strong>What to ask</strong>
@@ -346,6 +371,10 @@ export default function HomePage() {
               <span className="playcard-tag">Familiar face</span>
             </div>
             <h3>“A celebrity is recommending this”</h3>
+            <p className="playcard-hindi" lang="hi">
+              <span>हिंदी उदाहरण</span>
+              “यह मशहूर अभिनेता भी हमारे ऐप से कमाते हैं”
+            </p>
             <p className="playcard-answer">Pause: a familiar face may be edited or falsely associated with the ad.</p>
             <div className="playcard-reveal">
               <strong>What to check</strong>
@@ -358,6 +387,10 @@ export default function HomePage() {
               <span className="playcard-tag">Urgency</span>
             </div>
             <h3>“Pay in 10 minutes or lose this deal”</h3>
+            <p className="playcard-hindi" lang="hi">
+              <span>हिंदी उदाहरण</span>
+              “आज ही पैसे भेजें—ऑफ़र सिर्फ़ 10 मिनट के लिए है”
+            </p>
             <p className="playcard-answer">Pause: pressure to act quickly makes independent checking harder.</p>
             <div className="playcard-reveal">
               <strong>What to do</strong>
@@ -395,7 +428,7 @@ export default function HomePage() {
       </section>
 
       {/* Six-Step Scam Lifecycle Timeline */}
-      <section className="section" aria-labelledby="scam-journey-heading">
+      <section ref={journeyRef} className="section" aria-labelledby="scam-journey-heading">
         <div className="section-header">
           <h2 id="scam-journey-heading">Recognise the pattern before it reaches your wallet.</h2>
           <p>
@@ -404,13 +437,34 @@ export default function HomePage() {
           </p>
         </div>
 
-        <div className="journey-grid">
-          {JOURNEY_STEPS.map((item) => (
-            <div key={item.step} className={`journey-step${item.prePayment ? ' pre-payment' : ''}`}>
-              <div className="journey-num">Step {item.step}</div>
-              <h3>{item.title}</h3>
-              <p>{item.detail}</p>
-            </div>
+        <div
+          className="journey-progress"
+          role="progressbar"
+          aria-label="Selected scam journey step"
+          aria-valuemin={1}
+          aria-valuemax={JOURNEY_STEPS.length}
+          aria-valuenow={activeJourneyStep + 1}
+        >
+          <div
+            className="journey-progress-fill"
+            style={{ width: `${((activeJourneyStep + 1) / JOURNEY_STEPS.length) * 100}%` }}
+          />
+        </div>
+        <div className="journey-grid" data-visible={journeyVisible}>
+          {JOURNEY_STEPS.map((item, index) => (
+            <button
+              key={item.step}
+              type="button"
+              className={`journey-step${item.prePayment ? ' pre-payment' : ''}`}
+              style={{ '--step-index': index }}
+              aria-pressed={activeJourneyStep === index}
+              aria-label={`Step ${item.step}: ${item.title}. ${item.detail}`}
+              onClick={() => setActiveJourneyStep(index)}
+            >
+              <span className="journey-num" aria-hidden="true">Step {item.step}</span>
+              <span className="journey-step-title" aria-hidden="true">{item.title}</span>
+              <span className="journey-step-detail" aria-hidden="true">{item.detail}</span>
+            </button>
           ))}
         </div>
 
@@ -512,15 +566,16 @@ export default function HomePage() {
       <section className="section" aria-labelledby="sample-heading">
         <div className="sample-report-panel">
           <div className="sample-report-copy">
-            <span className="eyebrow">Simulated demonstration</span>
+            <span className="eyebrow">Sample report walkthrough</span>
             <h2 id="sample-heading">See how the evidence becomes a report</h2>
             <p>
               A report keeps risk, confidence and missing checks separate—and shows exactly what
-              would need independent verification.
+              would need independent verification. This example is for illustration, not an
+              assessment of a real promotion.
             </p>
-            <Link to="/dashboard" className="btn btn-secondary">Try a simulated check</Link>
+            <Link to="/dashboard" className="btn btn-secondary">Check a promotion</Link>
           </div>
-          <div className="sample-report-preview" aria-label="Simulated report preview">
+          <div className="sample-report-preview" aria-label="Example report preview">
             <div className="sample-preview-top">
               <span>Assessment preview</span>
               <span className="badge badge-crimson">High risk indicators</span>
@@ -529,7 +584,7 @@ export default function HomePage() {
               <div className="sample-score-ring">78</div>
               <div>
                 <strong>Overall risk score</strong>
-                <p>Illustrative aggregate · 4 checks available</p>
+                <p>Example score · not a real assessment</p>
               </div>
             </div>
             <div className="sample-module-list">
