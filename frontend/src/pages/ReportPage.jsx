@@ -214,6 +214,26 @@ export default function ReportPage() {
         )}
       </section>
 
+      <section className="report-plain-card" aria-label="Plain-English reading of this report">
+        <div>
+          <span>Plain-English takeaway</span>
+          <h2>
+            {overall.risk_level === 'high'
+              ? 'Several warning signs deserve caution.'
+              : overall.risk_level === 'elevated'
+                ? 'Strong signals warrant independent verification.'
+                : overall.risk_level === 'insufficient_evidence'
+                  ? 'There is not enough evidence to judge confidently.'
+                  : 'The available evidence is limited—do not treat this as a pass.'}
+          </h2>
+        </div>
+        <ul>
+          <li>Risk describes the strength of available indicators.</li>
+          <li>Missing checks do not become safe checks.</li>
+          <li>Use official sources before transferring money.</li>
+        </ul>
+      </section>
+
       {/* Extracted Promotional Text (OCR) - Optional Collapsible Dropdown */}
       {report.ocr && report.ocr.status !== 'not_run' && (
         <details className="card" style={{ marginBottom: '24px' }}>

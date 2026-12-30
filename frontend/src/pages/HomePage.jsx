@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   CheckCircleIcon,
@@ -47,9 +47,53 @@ const JOURNEY_STEPS = [
 ]
 
 export default function HomePage() {
+  const [quizIndex, setQuizIndex] = useState(0)
+  const [quizAnswer, setQuizAnswer] = useState(null)
+  const [promotionText, setPromotionText] = useState('')
+  const [storyStep, setStoryStep] = useState(0)
+  const [checklist, setChecklist] = useState([false, false, false, false, false])
+  const [readingMode, setReadingMode] = useState('Standard')
+
   useEffect(() => {
     document.title = 'NiveshaQ — Pre-Investment Safety Screening'
   }, [])
+
+  const quiz = [
+    {
+      prompt: '“Guaranteed profit of 25% in 30 days—join before the timer ends.”',
+      options: ['Likely safe', 'A pressure tactic'],
+      answer: 1,
+      explanation: 'Guaranteed returns and countdown pressure are both warning signs. Real opportunities disclose risks and do not force instant decisions.',
+    },
+    {
+      prompt: 'A familiar actor appears in a video recommending an investment app.',
+      options: ['Verified endorsement', 'Pause and verify independently'],
+      answer: 1,
+      explanation: 'A video can be edited or falsely associated with the person. Verify the same claim through an official profile or organisation.',
+    },
+    {
+      prompt: 'The promoter sends a screenshot of a government registration.',
+      options: ['Sufficient proof', 'Find the official registry yourself'],
+      answer: 1,
+      explanation: 'Screenshots can be copied or altered. Registration details should be checked through the official source.',
+    },
+  ]
+
+  const decoderPatterns = [
+    { pattern: /\bguarantee(?:d)?\b/i, label: 'Promise' },
+    { pattern: /\brisk[\s-]*free\b/i, label: 'Red flag' },
+    { pattern: /\blimited[\s-]+time\b/i, label: 'Urgency' },
+    { pattern: /\bsecret\b/i, label: 'Secrecy' },
+    { pattern: /\bonly\s+(?:\d+\s+)?(?:spots?|places?|slots?)\b/i, label: 'Pressure' },
+  ]
+  const detectedPatterns = decoderPatterns
+    .map((pattern) => ({ ...pattern, match: promotionText.match(pattern.pattern)?.[0] }))
+    .filter(({ match }) => match)
+  const readingModeDescription = {
+    Simple: 'Simple mode uses everyday words and focuses on the next safe action.',
+    Standard: 'Standard mode explains the evidence, its limitations, and suggested next steps.',
+    Research: 'Research mode adds prototype weights and methodology; weights are illustrative, not calibrated.',
+  }[readingMode]
 
   return (
     <div>
@@ -57,19 +101,18 @@ export default function HomePage() {
       <section className="hero-card">
         <div className="hero-grid">
           <div>
-            <span className="eyebrow">A smarter pause before you invest</span>
-            <h1>Before you trust an investment promotion, verify what’s behind it.</h1>
+            <span className="eyebrow">Pre-investment investor intelligence</span>
+            <h1>Before you invest, know what you're trusting.</h1>
             <p className="lead">
-              A convincing video, a familiar face, or a promise of extraordinary returns can make an
-              unfamiliar investment look credible. NiveshaQ brings key checks together in one
-              explainable report, so you can review the signals and decide what to verify next.
+              Analyse promotional media, celebrity endorsements, investment claims and suspicious
+              platforms before making your next financial decision.
             </p>
             <div className="btn-row" style={{ marginTop: '24px' }}>
               <Link to="/dashboard" className="btn btn-primary">
-                Check a promotion
+                Analyse an Investment Promotion
               </Link>
               <Link to="/how-it-works" className="btn btn-secondary">
-                See how it works
+                Explore How It Works
               </Link>
             </div>
             <p className="hero-trust-line">
@@ -80,6 +123,247 @@ export default function HomePage() {
           <div>
             <HeroLayersIllustration />
           </div>
+        </div>
+      </section>
+
+      <section className="section investigator-board" aria-labelledby="board-heading">
+        <div className="investigator-copy">
+          <span className="section-kicker">The investigation board</span>
+          <h2 id="board-heading">One promotion. Four evidence trails.</h2>
+          <p>Watch how a promotion is separated into checkable dimensions instead of buried inside one unexplained score.</p>
+          <Link to="/dashboard" className="btn btn-primary">Start an investigation</Link>
+        </div>
+        <div className="board-visual" aria-label="Promotion evidence investigation diagram">
+          <div className="board-source">
+            <span>Received promotion</span>
+            <strong>Video + message</strong>
+          </div>
+          <div className="board-lines" aria-hidden="true"><i /><i /><i /><i /></div>
+          <div className="board-trails">
+            {[
+              ['Media', 'Visual indicators'],
+              ['Identity', 'Endorsement claim'],
+              ['Claims', 'Promise wording'],
+              ['Platform', 'Link & registration'],
+            ].map(([title, detail], index) => (
+              <div key={title} className={`board-trail board-trail-${index}`}>
+                <span>{title}</span>
+                <small>{detail}</small>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="section experience-grid" aria-label="Interactive investor safety tools">
+        <article className="spot-challenge" aria-labelledby="quiz-heading">
+          <div className="experience-heading">
+            <span className="section-kicker">2-minute challenge</span>
+            <span className="quiz-count">{quizIndex + 1} / {quiz.length}</span>
+          </div>
+          <h2 id="quiz-heading">Spot the warning sign</h2>
+          <div className="quiz-scenario">“{quiz[quizIndex].prompt}”</div>
+          <div className="quiz-options">
+            {quiz[quizIndex].options.map((option, index) => (
+              <button
+                key={option}
+                type="button"
+                className={quizAnswer === index ? (index === quiz[quizIndex].answer ? 'correct' : 'incorrect') : ''}
+                onClick={() => setQuizAnswer(index)}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+          {quizAnswer !== null && (
+            <div className="quiz-feedback" role="status">
+              <strong>{quizAnswer === quiz[quizIndex].answer ? 'Correct.' : 'Look closer.'}</strong>
+              <p>{quiz[quizIndex].explanation}</p>
+              <button
+                type="button"
+                className="text-action"
+                onClick={() => {
+                  setQuizIndex((quizIndex + 1) % quiz.length)
+                  setQuizAnswer(null)
+                }}
+              >
+                Next scenario →
+              </button>
+            </div>
+          )}
+        </article>
+
+        <article className="decoder-card" aria-labelledby="decoder-heading">
+          <span className="section-kicker">Promotion decoder</span>
+          <h2 id="decoder-heading">Does the message contain pressure language?</h2>
+          <textarea
+            value={promotionText}
+            onChange={(event) => setPromotionText(event.target.value)}
+            placeholder="Try: Guaranteed risk-free profits, but only for a limited-time..."
+            aria-label="Paste promotional wording to decode"
+          />
+          <div className="decoder-result" aria-live="polite">
+            {promotionText.trim() ? (
+              detectedPatterns.length > 0 ? (
+                <>
+                  <strong>{detectedPatterns.length} warning pattern{detectedPatterns.length === 1 ? '' : 's'} detected</strong>
+                  <div>
+                    {detectedPatterns.map((pattern) => (
+                      <span key={pattern.label}>{pattern.label}: “{pattern.match}”</span>
+                    ))}
+                  </div>
+                </>
+              ) : (
+                <strong>No common sample phrase detected. This is not verification.</strong>
+              )
+            ) : (
+              <span>Paste a sentence to see the plain-language warning labels.</span>
+            )}
+          </div>
+        </article>
+      </section>
+
+      <section className="section story-checklist-grid" aria-label="Fictional scam story and safety checklist">
+        <article className="safety-story" aria-labelledby="story-heading">
+          <span className="section-kicker">Fictional learning story</span>
+          <h2 id="story-heading">Rohan pauses before he pays</h2>
+          <div className="story-progress" aria-label={`Story step ${storyStep + 1} of 4`}>
+            {[0, 1, 2, 3].map((step) => (
+              <button
+                key={step}
+                type="button"
+                className={storyStep === step ? 'active' : ''}
+                aria-label={`Go to story step ${step + 1}`}
+                onClick={() => setStoryStep(step)}
+              />
+            ))}
+          </div>
+          {[
+            ['A familiar face', 'Rohan receives a short video claiming an actor supports a trading app.'],
+            ['The countdown starts', 'The chat says a “secret” investment place closes in ten minutes.'],
+            ['The pause', 'Rohan closes the chat and opens NiveshaQ instead of using the sent link.'],
+            ['Independent verification', 'He checks the official registry and never transfers the advance fee.'],
+          ].map(([title, detail], index) => (
+            storyStep === index && (
+              <div className="story-slide" key={title}>
+                <span>0{index + 1}</span>
+                <div><h3>{title}</h3><p>{detail}</p></div>
+              </div>
+            )
+          ))}
+          <button
+            type="button"
+            className="text-action"
+            onClick={() => setStoryStep((storyStep + 1) % 4)}
+          >
+            {storyStep === 3 ? 'Restart story' : 'Next part'} →
+          </button>
+        </article>
+
+        <article className="safety-checklist" aria-labelledby="checklist-heading">
+          <div className="checklist-heading">
+            <div>
+              <span className="section-kicker">Before you pay</span>
+              <h2 id="checklist-heading">My 60-second check</h2>
+            </div>
+            <div className="checklist-score">{checklist.filter(Boolean).length}/5</div>
+          </div>
+          {[
+            'I found the official website myself',
+            'I verified the person or organisation',
+            'I checked the intermediary separately',
+            'I have not shared banking passwords',
+            'I am not acting under pressure',
+          ].map((item, index) => (
+            <label key={item}>
+              <input
+                type="checkbox"
+                checked={checklist[index]}
+                onChange={() => setChecklist((current) => current.map((value, i) => i === index ? !value : value))}
+              />
+              <span>{item}</span>
+            </label>
+          ))}
+          <p className={checklist.every(Boolean) ? 'checklist-ready' : ''}>
+            {checklist.every(Boolean)
+              ? 'Strong pause complete. Keep independent verification as your final step.'
+              : 'Complete the checklist before making a financial decision.'}
+          </p>
+        </article>
+      </section>
+
+      <section className="section" aria-labelledby="tools-heading">
+        <div className="section-header">
+          <span className="section-kicker">Research tools</span>
+          <h2 id="tools-heading">Featured analysis tools</h2>
+          <p>Choose a real workflow and add the evidence you have available.</p>
+        </div>
+        <div className="tool-grid">
+          {[
+            ['Media Scanner', 'Image or video', 'media'],
+            ['Celebrity Endorsement Checker', 'Message or claim', 'identity'],
+            ['Investment Claims Analyzer', 'Promotional text', 'claims'],
+            ['Platform Safety Checker', 'URL or registration', 'platform'],
+          ].map(([title, detail, type]) => (
+            <Link key={title} to="/dashboard" className="tool-card">
+              <span className="tool-card-label">{detail}</span>
+              <strong>{title}</strong>
+              <span className="tool-card-action">Open tool <span aria-hidden="true">→</span></span>
+              <span className={`tool-accent tool-accent-${type}`} aria-hidden="true" />
+            </Link>
+          ))}
+          <Link to="/dashboard" className="tool-card">
+            <span className="tool-card-label">Demonstration</span>
+            <strong>Sample Report Explorer</strong>
+            <span className="tool-card-action">View sample <span aria-hidden="true">→</span></span>
+            <span className="tool-accent tool-accent-claims" aria-hidden="true" />
+          </Link>
+        </div>
+      </section>
+
+      <section className="section playcards-section" aria-labelledby="playcards-heading">
+        <div className="section-header">
+          <span className="section-kicker">Learn by spotting</span>
+          <h2 id="playcards-heading">Three red flags in plain English</h2>
+          <p>Tap or hover each card. No finance jargon, no hidden test—just practical warning signs.</p>
+        </div>
+        <div className="playcard-grid">
+          <article className="playcard playcard-guarantee" tabIndex="0">
+            <div className="playcard-top">
+              <span className="playcard-number">01</span>
+              <span className="playcard-tag">Promise</span>
+            </div>
+            <h3>“Guaranteed 10% every month”</h3>
+            <p className="playcard-answer">Pause: no legitimate investment can guarantee returns every month.</p>
+            <div className="playcard-reveal">
+              <strong>What to ask</strong>
+              <span>Can the offer explain risks, show a real registration and let you verify it independently?</span>
+            </div>
+          </article>
+          <article className="playcard playcard-face" tabIndex="0">
+            <div className="playcard-top">
+              <span className="playcard-number">02</span>
+              <span className="playcard-tag">Familiar face</span>
+            </div>
+            <h3>“A celebrity is recommending this”</h3>
+            <p className="playcard-answer">Pause: a familiar face may be edited or falsely associated with the ad.</p>
+            <div className="playcard-reveal">
+              <strong>What to check</strong>
+              <span>Look for the same statement on the person’s official profile or organisation.</span>
+            </div>
+          </article>
+          <article className="playcard playcard-link" tabIndex="0">
+            <div className="playcard-top">
+              <span className="playcard-number">03</span>
+              <span className="playcard-tag">Urgency</span>
+            </div>
+            <h3>“Pay in 10 minutes or lose this deal”</h3>
+            <p className="playcard-answer">Pause: pressure to act quickly makes independent checking harder.</p>
+            <div className="playcard-reveal">
+              <strong>What to do</strong>
+              <span>Close the chat, find the official website yourself and verify before sending money.</span>
+            </div>
+          </article>
         </div>
       </section>
 
@@ -138,6 +422,127 @@ export default function HomePage() {
           <Link to="/dashboard" className="btn btn-secondary btn-sm">
             Review a promotion
           </Link>
+        </div>
+      </section>
+
+      <section className="section" aria-labelledby="insights-heading">
+        <div className="section-header">
+          <span className="section-kicker">Investor education</span>
+          <h2 id="insights-heading">Safety insights</h2>
+          <p>Concise explanations of the warning signs behind common investment scams.</p>
+        </div>
+        <div className="insight-grid">
+          {[
+            ['Media', 'How investment deepfakes deceive retail investors', '5 min'],
+            ['Identity', 'How to identify fake celebrity endorsements', '4 min'],
+            ['Claims', 'Why guaranteed returns are a warning sign', '3 min'],
+            ['Platform', 'How to verify financial intermediaries', '6 min'],
+          ].map(([category, title, time], index) => (
+            <article key={title} className="editorial-card">
+              <span className="editorial-index">0{index + 1}</span>
+              <div>
+                <span className="editorial-category">{category} · {time} read</span>
+                <h3>{title}</h3>
+                <p>{index === 0
+                  ? 'Learn how synthetic audio and altered visuals can add false credibility to a promotion.'
+                  : index === 1
+                    ? 'Check whether an appearance or endorsement is independently documented.'
+                    : index === 2
+                      ? 'Recognise urgency, certainty and unusually high-return language.'
+                      : 'Use official sources instead of screenshots or links supplied by promoters.'}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="section trust-calibration" aria-labelledby="calibration-heading">
+        <div className="section-header">
+          <span className="section-kicker">How to read the evidence</span>
+          <h2 id="calibration-heading">Risk, confidence and coverage are not the same thing</h2>
+        </div>
+        <div className="calibration-grid">
+          <article>
+            <div className="calibration-symbol risk">78</div>
+            <h3>Overall risk</h3>
+            <p>How strongly the available warning indicators point toward caution.</p>
+            <strong>It is not fraud proof.</strong>
+          </article>
+          <article>
+            <div className="calibration-symbol confidence">84%</div>
+            <h3>Model confidence</h3>
+            <p>How certain one specific task is about its own result.</p>
+            <strong>It is not a chance of fraud.</strong>
+          </article>
+          <article>
+            <div className="calibration-symbol coverage">50%</div>
+            <h3>Evidence coverage</h3>
+            <p>How much of the four weighted checks could actually run.</p>
+            <strong>Missing is never treated as safe.</strong>
+          </article>
+        </div>
+      </section>
+
+      <section className="section reading-mode" aria-labelledby="mode-heading">
+        <div>
+          <span className="section-kicker">Choose a reading level</span>
+          <h2 id="mode-heading">Same evidence, explained for you</h2>
+        </div>
+        <div className="reading-mode-options" role="group" aria-label="Report explanation level">
+          {[
+            ['Simple', 'Icons and everyday explanations'],
+            ['Standard', 'Evidence, limitations and next steps'],
+            ['Research', 'Weights, model context and methodology'],
+          ].map(([title, detail]) => (
+            <button
+              type="button"
+              className={readingMode === title ? 'active' : ''}
+              aria-pressed={readingMode === title}
+              onClick={() => setReadingMode(title)}
+              key={title}
+            >
+              <strong>{title}</strong>
+              <span>{detail}</span>
+            </button>
+          ))}
+        </div>
+        <p className="reading-mode-note" aria-live="polite">{readingModeDescription}</p>
+      </section>
+
+      <section className="section" aria-labelledby="sample-heading">
+        <div className="sample-report-panel">
+          <div className="sample-report-copy">
+            <span className="eyebrow">Simulated demonstration</span>
+            <h2 id="sample-heading">See how the evidence becomes a report</h2>
+            <p>
+              A report keeps risk, confidence and missing checks separate—and shows exactly what
+              would need independent verification.
+            </p>
+            <Link to="/dashboard" className="btn btn-secondary">Try a simulated check</Link>
+          </div>
+          <div className="sample-report-preview" aria-label="Simulated report preview">
+            <div className="sample-preview-top">
+              <span>Assessment preview</span>
+              <span className="badge badge-crimson">High risk indicators</span>
+            </div>
+            <div className="sample-score-row">
+              <div className="sample-score-ring">78</div>
+              <div>
+                <strong>Overall risk score</strong>
+                <p>Illustrative aggregate · 4 checks available</p>
+              </div>
+            </div>
+            <div className="sample-module-list">
+              {['Media authenticity', 'Identity & endorsement', 'Investment claims', 'Platform verification'].map((item, index) => (
+                <div key={item}>
+                  <span>{item}</span>
+                  <span className={index === 2 ? 'sample-status-warning' : 'sample-status-muted'}>
+                    {index === 2 ? 'Suspicious indicators' : index === 3 ? 'Unverified' : 'Review evidence'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 

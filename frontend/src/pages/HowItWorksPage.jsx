@@ -64,13 +64,47 @@ export default function HowItWorksPage() {
 
   return (
     <div>
-      <section className="hero-card">
-        <span className="eyebrow">Explainable workflow</span>
-        <h1>From promotion to explainable report.</h1>
-        <p className="lead">
-          NiveshaQ brings several checks into one workflow while keeping their evidence and
-          limitations visible.
-        </p>
+      <section className="method-hero">
+        <div>
+          <span className="eyebrow">The five-minute guide</span>
+          <h1>What happens after you add a promotion?</h1>
+          <p className="lead">
+            Think of NiveshaQ as a careful second pair of eyes. It separates clues, misses, and
+            uncertainty instead of giving a single mysterious verdict.
+          </p>
+        </div>
+        <div className="method-visual" aria-label="Promotion moving through five checking stages">
+          {['Add', 'Prepare', 'Check', 'Combine', 'Explain'].map((label, index) => (
+            <div key={label} style={{ '--stage-index': index }}>
+              <span>{index + 1}</span>
+              <strong>{label}</strong>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="section plain-language-cards" aria-labelledby="plain-heading">
+        <div className="section-header">
+          <span className="section-kicker">No finance degree needed</span>
+          <h2 id="plain-heading">Three numbers, three meanings</h2>
+        </div>
+        <div className="plain-card-grid">
+          <article>
+            <span className="plain-card-value">0–100</span>
+            <h3>Risk score</h3>
+            <p>How strongly the available warning signs point in the suspicious direction.</p>
+          </article>
+          <article>
+            <span className="plain-card-value">Confidence</span>
+            <h3>What the model knows</h3>
+            <p>How certain the task-specific model is—not the chance that a person committed fraud.</p>
+          </article>
+          <article>
+            <span className="plain-card-value">Coverage</span>
+            <h3>What was actually checked</h3>
+            <p>More missing checks means more uncertainty. Missing never means “passed.”</p>
+          </article>
+        </div>
       </section>
 
       <section className="section" aria-labelledby="stages-heading">
@@ -179,9 +213,6 @@ export default function HowItWorksPage() {
         <div className="btn-row">
           <Link to="/dashboard" className="btn btn-primary">
             Check a promotion
-          </Link>
-          <Link to="/about" className="btn btn-secondary">
-            Read about scope &amp; limitations
           </Link>
         </div>
       </section>

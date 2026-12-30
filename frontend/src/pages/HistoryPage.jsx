@@ -7,6 +7,9 @@ export default function HistoryPage() {
   const [items, setItems] = useState(() => getHistory())
   const [filterLevel, setFilterLevel] = useState('all')
   const [searchTerm, setSearchTerm] = useState('')
+  const [sortNewest, setSortNewest] = useState(true)
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
 
   useEffect(() => {
     document.title = 'Recent Checks — NiveshaQ'
@@ -17,15 +20,21 @@ export default function HistoryPage() {
       if (filterLevel !== 'all' && item.risk_level !== filterLevel) {
         return false
       }
+      const created = new Date(item.created_at).getTime()
+      if (dateFrom && created < new Date(`${dateFrom}T00:00:00`).getTime()) return false
+      if (dateTo && created > new Date(`${dateTo}T23:59:59`).getTime()) return false
       if (searchTerm.trim()) {
         const q = searchTerm.trim().toLowerCase()
         const idMatch = (item.id || '').toLowerCase().includes(q)
         const typeMatch = (item.inputTypes || []).join(' ').toLowerCase().includes(q)
-        return idMatch || typeMatch
+        if (!idMatch && !typeMatch) return false
       }
       return true
+    }).sort((a, b) => {
+      const diff = new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+      return sortNewest ? -diff : diff
     })
-  }, [items, filterLevel, searchTerm])
+  }, [items, filterLevel, searchTerm, dateFrom, dateTo, sortNewest])
 
   function handleClear() {
     clearHistory()
@@ -43,6 +52,24 @@ export default function HistoryPage() {
           uploaded files or raw submitted text.
         </p>
       </section>
+
+      {items.length > 0 && (
+        <section className="history-bento" aria-label="History overview">
+          <article className="history-stat-main">
+            <span>Total checks</span>
+            <strong>{items.length}</strong>
+            <p>Saved locally in this browser</p>
+          </article>
+          <article>
+            <span>High-risk reviews</span>
+            <strong>{items.filter((item) => item.risk_level === 'high').length}</strong>
+          </article>
+          <article>
+            <span>Latest result</span>
+            <strong>{items[0]?.score != null ? `${items[0].score}/100` : 'Not available'}</strong>
+          </article>
+        </section>
+      )}
 
       {items.length === 0 ? (
         <div className="card" style={{ textAlign: 'center', padding: '44px 24px' }}>
@@ -81,6 +108,29 @@ export default function HistoryPage() {
                   <option value="moderate">Moderate Risk Indicators</option>
                   <option value="low">Lower Risk Indicators</option>
                   <option value="insufficient_evidence">Insufficient Evidence</option>
+                </select>
+                <input
+                  type="date"
+                  className="input"
+                  aria-label="From date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                />
+                <input
+                  type="date"
+                  className="input"
+                  aria-label="To date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                />
+                <select
+                  className="select"
+                  aria-label="Sort recent checks"
+                  value={sortNewest ? 'newest' : 'oldest'}
+                  onChange={(e) => setSortNewest(e.target.value === 'newest')}
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
                 </select>
               </div>
               <button

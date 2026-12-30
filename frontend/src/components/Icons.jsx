@@ -117,40 +117,40 @@ export function HeroLayersIllustration() {
       role="img"
       aria-label="Abstract diagram showing an investment promotion screened across four independent evidence layers"
     >
-      <rect x="16" y="16" width="328" height="238" rx="14" fill="#F8FAFC" stroke="#E2E8F0" />
+      <rect className="illustration-frame" x="16" y="16" width="328" height="238" rx="14" fill="#F8FAFC" stroke="#E2E8F0" />
       {/* Source promotion box */}
-      <rect x="36" y="40" width="108" height="190" rx="10" fill="#FFFFFF" stroke="#CBD5E1" />
-      <rect x="50" y="58" width="52" height="8" rx="4" fill="#0F172A" opacity="0.85" />
-      <rect x="50" y="74" width="80" height="6" rx="3" fill="#94A3B8" opacity="0.6" />
-      <rect x="50" y="86" width="68" height="6" rx="3" fill="#94A3B8" opacity="0.6" />
-      <rect x="50" y="108" width="80" height="54" rx="6" fill="#EFF6FF" stroke="#BFDBFE" />
+      <rect className="illustration-source" x="36" y="40" width="108" height="190" rx="10" fill="#FFFFFF" stroke="#CBD5E1" />
+      <rect className="illustration-line-strong" x="50" y="58" width="52" height="8" rx="4" fill="#0F172A" opacity="0.85" />
+      <rect className="illustration-line" x="50" y="74" width="80" height="6" rx="3" fill="#94A3B8" opacity="0.6" />
+      <rect className="illustration-line" x="50" y="86" width="68" height="6" rx="3" fill="#94A3B8" opacity="0.6" />
+      <rect className="illustration-media" x="50" y="108" width="80" height="54" rx="6" fill="#EFF6FF" stroke="#BFDBFE" />
       <path d="M74 144l12-12 9 9 8-8 13 11" stroke="#1D4ED8" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
-      <rect x="50" y="176" width="80" height="8" rx="4" fill="#E2E8F0" />
-      <rect x="50" y="192" width="58" height="8" rx="4" fill="#E2E8F0" />
+      <rect className="illustration-line" x="50" y="176" width="80" height="8" rx="4" fill="#E2E8F0" />
+      <rect className="illustration-line" x="50" y="192" width="58" height="8" rx="4" fill="#E2E8F0" />
 
       {/* Connecting lines */}
       <path d="M144 76h34M144 114h34M144 152h34M144 190h34" stroke="#CBD5E1" strokeWidth="1.5" strokeDasharray="3 3" />
 
       {/* Four evidence layers */}
       <g>
-        <rect x="178" y="56" width="146" height="34" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
+        <rect className="illustration-evidence" x="178" y="56" width="146" height="34" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
         <circle cx="196" cy="73" r="6" fill="#EFF6FF" stroke="#1D4ED8" strokeWidth="1.5" />
-        <text x="210" y="77" fill="#0F172A" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">Media Signals</text>
+        <text className="illustration-label" x="210" y="77" fill="#0F172A" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">Media Signals</text>
       </g>
       <g>
-        <rect x="178" y="96" width="146" height="34" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
+        <rect className="illustration-evidence" x="178" y="96" width="146" height="34" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
         <circle cx="196" cy="113" r="6" fill="#FFFBEB" stroke="#D97706" strokeWidth="1.5" />
-        <text x="210" y="117" fill="#0F172A" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">Identity &amp; Claims</text>
+        <text className="illustration-label" x="210" y="117" fill="#0F172A" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">Identity &amp; Claims</text>
       </g>
       <g>
-        <rect x="178" y="136" width="146" height="34" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
+        <rect className="illustration-evidence" x="178" y="136" width="146" height="34" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
         <circle cx="196" cy="153" r="6" fill="#FEF2F2" stroke="#DC2626" strokeWidth="1.5" />
-        <text x="210" y="157" fill="#0F172A" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">Return Wording</text>
+        <text className="illustration-label" x="210" y="157" fill="#0F172A" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">Return Wording</text>
       </g>
       <g>
-        <rect x="178" y="176" width="146" height="34" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
+        <rect className="illustration-evidence" x="178" y="176" width="146" height="34" rx="8" fill="#FFFFFF" stroke="#E2E8F0" />
         <circle cx="196" cy="193" r="6" fill="#ECFDF5" stroke="#059669" strokeWidth="1.5" />
-        <text x="210" y="197" fill="#0F172A" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">Platform &amp; SEBI</text>
+        <text className="illustration-label" x="210" y="197" fill="#0F172A" fontSize="11.5" fontWeight="600" fontFamily="system-ui, sans-serif">Platform &amp; SEBI</text>
       </g>
     </svg>
   )
