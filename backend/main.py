@@ -6,12 +6,6 @@ import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from modules.investment import analyze_text
-from modules.platform_check import analyze_platform
-from modules.identity import analyze_identity
-from modules.media_model import analyze_media
-from modules.ocr import extract_text_from_frames, extract_text_from_image
-from risk import aggregate
 from media_utils import (
     cleanup_temp_file,
     extract_frames,
@@ -20,10 +14,19 @@ from media_utils import (
     process_upload,
     save_upload_temp,
 )
-from store import save_report, load_report
+from modules.identity import analyze_identity
+from modules.investment import analyze_text
+from modules.media_model import analyze_media
+from modules.ocr import extract_text_from_frames, extract_text_from_image
+from modules.platform_check import analyze_platform
+from risk import aggregate
+from store import load_report, save_report
 
-app = FastAPI(title="NiveshaQ",
-              description="A tool to detect fraudulent investment promotions.", version="0.1.0")
+app = FastAPI(
+    title="NiveshaQ",
+    description="A tool to detect fraudulent investment promotions.",
+    version="0.1.0",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,13 +40,16 @@ app.add_middleware(
 def warm_up():
     try:
         from modules.media_model import _load
+
         _load()
     except Exception as err:
         print("Model warm-up skipped:", err)
 
 
-DISCLAIMER = ("This report shows indicators, evidence and limitations. It is not a legal "
-              "or regulatory finding and cannot prove that anything is fraudulent.")
+DISCLAIMER = (
+    "This report shows indicators, evidence and limitations. It is not a legal "
+    "or regulatory finding and cannot prove that anything is fraudulent."
+)
 
 PRECAUTIONS = [
     "Do not pay or share personal or banking details yet.",
@@ -78,16 +84,16 @@ def extract_platform_entities(text: str) -> tuple[list[str], list[str]]:
 
     reg_nos = []
 
-    def add_reg(val: str) -> None:
-        v = val.strip().rstrip(".,;:)")
-        if v and v not in reg_nos:
-            reg_nos.append(v)
+    def add_reg(value: str) -> None:
+        cleaned = value.strip().rstrip(".,;:)")
+        if cleaned and cleaned not in reg_nos:
+            reg_nos.append(cleaned)
 
     for prefix, digits in SEBI_REG_EXTRACT_RE.findall(text or ""):
         add_reg(f"{prefix.upper()}{digits.upper().replace('O', '0')}")
 
     for candidate in LABELED_REG_RE.findall(text or ""):
-        if any(ch.isdigit() for ch in candidate) or candidate.startswith("#"):
+        if any(char.isdigit() for char in candidate) or candidate.startswith("#"):
             add_reg(candidate.upper())
 
     for candidate in HASH_ID_RE.findall(text or ""):
@@ -98,17 +104,25 @@ def extract_platform_entities(text: str) -> tuple[list[str], list[str]]:
 
 def check_inputs(has_file, text, url, registration_no):
     if not (has_file or text.strip() or url.strip() or registration_no.strip()):
-        raise HTTPException(status_code=400,
-                            detail="Add an image, video, text, link or registration number to check.")
+        raise HTTPException(
+            status_code=400,
+            detail="Add an image, video, text, link or registration number to check.",
+        )
     if len(text) > MAX_TEXT:
         raise HTTPException(
-            status_code=413, detail=f"Text is longer than {MAX_TEXT:,} characters.")
+            status_code=413,
+            detail=f"Text is longer than {MAX_TEXT:,} characters.",
+        )
     if len(url) > MAX_URL:
         raise HTTPException(
-            status_code=413, detail="That link is too long to be a normal web address.")
+            status_code=413,
+            detail="That link is too long to be a normal web address.",
+        )
     if len(registration_no) > MAX_REG:
         raise HTTPException(
-            status_code=413, detail="That registration number is too long.")
+            status_code=413,
+            detail="That registration number is too long.",
+        )
 
 
 @app.get("/health")
@@ -119,8 +133,10 @@ def health():
 @app.post("/analyze/frames")
 def analyze_frames(file: UploadFile = File(...)):
     frames = process_upload(file)
-    return {"frames_extracted": len(frames),
-            "timestamps": [t for t, _ in frames]}
+    return {
+        "frames_extracted": len(frames),
+        "timestamps": [timestamp for timestamp, _ in frames],
+    }
 
 
 @app.post("/analyze/investment")
@@ -134,15 +150,19 @@ def analyze_platform_endpoint(url: str = Form(""), registration_no: str = Form("
 
 
 @app.post("/analyze/combined")
-async def analyze_combined(file: Optional[UploadFile] = File(None),
-                           text: str = Form(""), url: str = Form(""),
-                           registration_no: str = Form("")):
+async def analyze_combined(
+    file: Optional[UploadFile] = File(None),
+    text: str = Form(""),
+    url: str = Form(""),
+    registration_no: str = Form(""),
+    mock_media_on: bool = Form(False),
+):
     has_file = bool(file is not None and file.filename)
     check_inputs(has_file, text, url, registration_no)
 
     temp_path = None
-    frames = []
     media_type = None
+    frames = []
     media_error = None
     ocr_result = {
         "status": "not_run",
@@ -165,54 +185,61 @@ async def analyze_combined(file: Optional[UploadFile] = File(None),
                 message = str(exc)
                 if "exceeds the 50 MB limit" in message:
                     raise HTTPException(status_code=413, detail=message) from exc
+                if not any((text.strip(), url.strip(), registration_no.strip())):
+                    raise HTTPException(status_code=400, detail=message) from exc
                 media_error = message
 
             if temp_path:
-                ext = Path(file.filename or "").suffix.lower() or (
-                    ".png" if media_type == "image" else ".mp4"
-                )
+                extension = Path(file.filename or "").suffix.lower()
+                if not extension:
+                    extension = ".png" if media_type == "image" else ".mp4"
                 try:
-                    frames = extract_frames(temp_path, ext)
+                    frames = extract_frames(temp_path, extension)
                     if not frames:
                         media_error = "No readable media frames could be extracted."
                     elif media_type == "image":
-                        image = load_image(temp_path)
-                        ocr_result = extract_text_from_image(image)
+                        ocr_result = extract_text_from_image(load_image(temp_path))
                     elif media_type == "video":
                         try:
-                            pil_frames = extract_video_frames(
-                                temp_path, max_frames=6
-                            )
-                            ocr_result = extract_text_from_frames(pil_frames)
+                            ocr_frames = extract_video_frames(temp_path, max_frames=6)
+                            ocr_result = extract_text_from_frames(ocr_frames)
                         except (ValueError, OSError, cv2.error) as exc:
-                            ocr_result["status"] = "not_run"
                             ocr_result["error"] = str(exc)
                 except (ValueError, OSError, cv2.error) as exc:
                     media_error = str(exc)
-                    ocr_result["status"] = "not_run"
                     ocr_result["error"] = str(exc)
 
-        media = analyze_media(
-            frames,
-            media_type=media_type,
-            extraction_error=media_error,
-        )
+        if mock_media_on and not has_file:
+            media = {
+                "module": "media",
+                "status": "simulated",
+                "indicators": ["MOCK: simulated visual inconsistencies in sampled media."],
+                "risk": None,
+                "confidence": None,
+                "experimental": True,
+                "mock": True,
+                "limitations": ["Mock output only; it is not an analysis of uploaded media."],
+            }
+        else:
+            media = analyze_media(
+                frames,
+                media_type=media_type,
+                extraction_error=media_error,
+                filename=file.filename if has_file else None,
+            )
 
         user_text = (text or "").strip()
         ocr_raw = (ocr_result.get("text") or "").strip()
-        ocr_norm = (ocr_result.get("normalized_text") or ocr_raw).strip()
-
-        text_parts = []
-        if user_text:
-            text_parts.append(user_text)
-        if ocr_norm:
-            text_parts.append(ocr_norm)
+        ocr_normalized = (ocr_result.get("normalized_text") or ocr_raw).strip()
+        text_parts = [part for part in (user_text, ocr_normalized) if part]
         combined_text = "\n\n".join(text_parts)
 
         extracted_urls, extracted_regs = extract_platform_entities(
             f"{combined_text}\n{ocr_raw}".strip()
         )
-        effective_url = (url or "").strip() or (extracted_urls[0] if extracted_urls else "")
+        effective_url = (url or "").strip() or (
+            extracted_urls[0] if extracted_urls else ""
+        )
         effective_reg = (registration_no or "").strip() or (
             extracted_regs[0] if extracted_regs else ""
         )
@@ -240,8 +267,11 @@ async def analyze_combined(file: Optional[UploadFile] = File(None),
             },
             "precautions": PRECAUTIONS,
             "disclaimer": DISCLAIMER,
-            # only metadata is stored, never the raw text or the file
-            "input": {"had_file": has_file, "text_characters": len(text), "url": url},
+            "input": {
+                "had_file": has_file,
+                "text_characters": len(text),
+                "url": url,
+            },
         }
         return save_report(report)
     finally:

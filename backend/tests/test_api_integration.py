@@ -126,6 +126,61 @@ class CombinedAnalysisIntegrationTests(unittest.TestCase):
                     )
                     self.assertEqual(reopened.json()["overall"], expected_overall)
 
+    def test_image_ocr_text_and_entities_reach_combined_intelligence(self):
+        extracted_text = (
+            "Guaranteed returns are offered. "
+            "Visit https://sebi-india-invest.xyz. "
+            "SEBI Reg No INH000000001"
+        )
+        ocr_result = {
+            "status": "extracted",
+            "text": extracted_text,
+            "normalized_text": extracted_text,
+            "normalizations_applied": [],
+            "lines": extracted_text.splitlines(),
+            "regions_detected": 1,
+            "frames_processed": 1,
+            "confidence": 91.0,
+            "limitations": [],
+            "error": None,
+        }
+        media = module_result(
+            "media",
+            "no_indicators_detected",
+            ["Experimental model output."],
+            risk=None,
+            experimental=True,
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("store.DB_PATH", Path(directory) / "reports.db"), patch(
+                "main.extract_frames", return_value=[(0.0, object())]
+            ), patch("main.load_image", return_value=object()), patch(
+                "main.extract_text_from_image", return_value=ocr_result
+            ), patch("main.analyze_media", return_value=media):
+                with TestClient(main.app) as client:
+                    response = client.post(
+                        "/analyze/combined",
+                        files={"file": ("promotion.png", b"image data", "image/png")},
+                    )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        report = response.json()
+        self.assertEqual(report["ocr"]["text"], extracted_text)
+        self.assertTrue(report["text_sources"]["ocr_text_extracted"])
+        self.assertIn(
+            "guaranteed_returns",
+            [match["rule"] for match in report["modules"]["investment"]["matches"]],
+        )
+        self.assertEqual(
+            report["extracted_entities"]["urls"],
+            ["https://sebi-india-invest.xyz"],
+        )
+        self.assertEqual(
+            report["extracted_entities"]["registration_numbers"],
+            ["INH000000001"],
+        )
+        self.assertEqual(report["overall"]["weights"]["media"], 0.0)
+
     def test_unsupported_format_returns_unavailable_media_assessment(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch("store.DB_PATH", Path(directory) / "reports.db"), patch(
