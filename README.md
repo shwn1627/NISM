@@ -5,7 +5,7 @@
 <h3 align="center">Check an investment promotion before you pay.</h3>
 
 <p align="center">
-  One explainable report across media authenticity, endorsement, scam wording and platform credibility.<br>
+  One explainable report across experimental media indicators, endorsement, scam wording and platform credibility.<br>
   <em>NiveshaQ helps investors check promotions before they pay.</em>
 </p>
 
@@ -52,11 +52,11 @@ Today, checking this means juggling separate tools for media authenticity, endor
 
 NiveshaQ brings those checks into **one pre-investment workflow**. The investor submits what they received (image, video, text, link, a quoted SEBI registration number) and gets a single report that explains *why* something looks risky and *what to verify next*.
 
-It asks three separate questions and keeps the answers separate, because manipulated media, a fabricated endorsement and a suspicious offer are related but not interchangeable:
+It keeps media observations, endorsement evidence, investment wording, and platform checks separate, because they are related but not interchangeable:
 
 | Question | Check | What it looks at | Status |
 |---|---|---|---|
-| Is the **media** authentic? | Media authenticity | Frames sampled from images and videos, scored by a pretrained deepfake classifier | Live (experimental model) |
+| Did experimental media analysis observe indicators? | Experimental media analysis | Sampled full frames scored by a pretrained image classifier | Informational only; excluded from overall fraud risk |
 | Is the **endorsement** real? | Identity verification | Explicit association claims about named people or organisations, compared with curated, dated, sourced references | Local reference database |
 | Is the **offer** credible? | Investment claims | Guaranteed returns, risk-free claims, urgency, pressure tactics, tip-group invitations | Live (transparent rules) |
 | Is the **platform** verifiable? | Platform and adviser | Lookalike and throwaway domains, shortened links, chat redirects, SEBI number format | Live (registry lookup is a manual step) |
@@ -81,11 +81,11 @@ It asks three separate questions and keeps the answers separate, because manipul
 ```mermaid
 flowchart LR
     A["Investor receives a promotion"] --> B["Submit image or video, text, link, SEBI number"]
-    B --> C1["Media authenticity"]
+    B --> C1["Experimental media analysis"]
     B --> C2["Endorsement check"]
     B --> C3["Investment claims"]
     B --> C4["Platform and adviser"]
-    C1 --> D{"Risk engine"}
+    C1 --> F["Separate informational media observations"]
     C2 --> D
     C3 --> D
     C4 --> D
@@ -94,16 +94,16 @@ flowchart LR
 
 ### The risk engine
 
-Each check returns a risk contribution from 0 to 100. The engine combines them with transparent rules, not a generative model.
+Identity, investment-language, and platform checks return risk contributions from 0 to 100. Experimental media analysis is reported separately and has zero weight in the overall fraud-risk score.
 
-| Dimension | Illustrative weight |
+| Dimension | Configured weight |
 |---|---|
-| Media authenticity | 35% |
+| Experimental media analysis | 0% (excluded) |
 | Endorsement | 25% |
 | Investment claims | 25% |
 | Platform and adviser | 15% |
 
-The weights are illustrative starting points to be calibrated on test data. Three safeguards keep the output honest:
+The three fraud-risk coefficients are illustrative and normalized over checks that ran. The media model is not a fraud-risk check. Three safeguards keep the output honest:
 
 1. **A check that did not run is never counted as safe.** Its weight is removed, the rest are rescaled, and the report shows how much evidence was actually available.
 2. **A low score built on little evidence** is reported as "not enough evidence", not "low risk".
@@ -198,7 +198,7 @@ A format match is not proof that a registration exists or belongs to the promote
 | Backend | Python, FastAPI, OpenCV, SQLite |
 | Media model | [`prithivMLmods/deepfake-detector-model-v1`](https://huggingface.co/prithivMLmods/deepfake-detector-model-v1) (Apache-2.0) via PyTorch and Hugging Face transformers |
 | Frontend | React, Vite |
-| Planned | OCR for text inside images |
+| OCR | Text extraction from supported images and sampled video frames |
 
 ## Quick start
 
@@ -224,10 +224,10 @@ Run the backend tests and the existing 20-case wording/link baseline from `backe
 
 ```bash
 python -m unittest discover -s tests -v
-python evaluate.py
+python -m evaluation.scripts.evaluate
 ```
 
-The labelled media evaluation command and required manifest format are documented in [`backend/media_evaluation_report.md`](backend/media_evaluation_report.md). It requires a licensed labelled dataset; the repository does not include one.
+Evaluation scripts and saved artifacts are organized under [`backend/evaluation/`](backend/evaluation/). The media evaluation overview is in [`media_evaluation_report.md`](backend/evaluation/reports/media_evaluation_report.md). The repository does not contain the original benchmark datasets.
 
 **Frontend** (terminal 2)
 ```bash
@@ -259,12 +259,13 @@ Every module returns the same structure (`status`, `indicators`, `risk`, `confid
   "overall": {
     "risk_level": "high",
     "score": 86,
-    "evidence_coverage": 0.65,
-    "missing_checks": [{"module": "media", "reason": "No image or video was submitted."}]
+    "evidence_coverage": 0.77,
+    "missing_checks": [{"module": "identity", "reason": "No identity claim was available."}]
   },
   "modules": {
     "investment": {"status": "suspicious", "indicators": ["Guaranteed or assured returns claimed"]},
-    "platform": {"status": "suspicious_indicators", "indicators": ["Domain resembles an official domain but is not that domain."]}
+    "platform": {"status": "suspicious_indicators", "indicators": ["Domain resembles an official domain but is not that domain."]},
+    "media": {"status": "not_run", "experimental": true, "score": null, "risk": null}
   }
 }
 ```
@@ -275,18 +276,19 @@ Every module returns the same structure (`status`, `indicators`, `risk`, `confid
 | What | Result | How to read it |
 |---|---|---|
 | Wording and link rules | On 20 simulated promotions (10 scam-style, 10 honest), 9 of 10 scam-style were flagged and 0 of 10 honest ones | A small, team-written set. It shows how the rules behave, not real-world accuracy. The one miss contained no scam wording at all |
-| Media model | No NiveshaQ performance metrics are available: no licensed, labelled media manifest is present | See `backend/media_evaluation_report.md`; the model author's published accuracy is not our result |
+| Media model | Celeb-DF v2 (518 official test videos): full-frame ROC-AUC 0.5192; historical MTCNN ROC-AUC 0.6664. Both had very high false-positive rates. | [Celeb-DF comparison](backend/evaluation/results/celeb-df-v2/celeb_df_fulltest_comparison_report.md); no reliable cross-dataset performance claim |
+| DFDC proxy | 76 real and 76 fake extracted PNG groups; both configurations had zero fake recall at 0.5. This is not an original-video benchmark. | [DFDC report](backend/evaluation/results/dfdc/dfdc_evaluation_report.md) |
 
-Scripts and cases live in `backend/evaluate.py`, `backend/evaluate_media.py`, and `backend/tests/`. We do not report impact figures that we have not measured.
+The media model is retained as an experimental, informational component and does not affect overall fraud risk. We do not claim reliable deepfake detection or generalization to real-world videos.
 
 ## Scope and current boundaries
 
 - Identity verification uses an intentionally empty local reference database until authentic, independently validated records are added; claims therefore cannot currently be verified against bundled records.
-- The deepfake model is experimental, scores single frames, and has not yet been validated on compressed social-media videos.
+- The deepfake model is experimental, scores single frames, and has not demonstrated reliable cross-dataset performance.
 - The media evaluation harness requires at least 20 held-out originals per class plus compressed counterparts and source/license metadata; evaluation is pending a suitable dataset.
 - Risk weights are illustrative and not yet calibrated.
 - Scam wording is detected with keyword patterns, which can miss new phrasing and can flag legitimate marketing.
-- Text inside images is not read yet, so promotional wording is pasted in.
+- OCR extracts some visible text from supported images and sampled video frames; extraction can fail or miss text.
 - SEBI registration is checked for format only. Users are pointed to the official lookup.
 - URL checks are offline heuristics without domain-age or reputation data.
 - No audio analysis.
@@ -295,10 +297,10 @@ Scripts and cases live in `backend/evaluate.py`, `backend/evaluate_media.py`, an
 
 | Now | Next | Later |
 |---|---|---|
-| Backend, frontend, saved reports | Expand identity check with verified, sourced references | Calibrated risk weights |
-| Risk engine with honest missing-check handling | Media model evaluation on labelled samples | OCR on images and video frames |
+| Backend, frontend, saved reports | Expand identity check with verified, sourced references | Calibrated fraud-risk weights |
+| Risk engine with honest missing-check handling | Evaluate media on additional independent, labelled source-video cohorts | Audio analysis |
 | Upload validation and frame extraction | Threshold tuning on our own data | Speech and audio analysis |
-| Pretrained deepfake model integrated | Demo walkthrough and recording | Stronger registry-verification workflow |
+| Pretrained experimental media analysis integrated | Demo walkthrough and recording | Stronger registry-verification workflow |
 | Wording and link rules with an evaluation script | | |
 
 ## Repository layout
@@ -306,33 +308,21 @@ Scripts and cases live in `backend/evaluate.py`, `backend/evaluate_media.py`, an
 ```
 NISM/
 ├── backend/
-│   ├── main.py                 API endpoints
-│   ├── risk.py                 risk engine
-│   ├── common.py               shared result format
-│   ├── media_utils.py          upload validation, frame extraction
-│   ├── store.py                report storage (SQLite)
-│   ├── mocks.py                other temporary check stand-ins
-│   ├── evaluate.py             evaluation of wording and link rules
-│   ├── evaluate_media.py       labelled media evaluation harness
-│   ├── media_evaluation_report.md current evaluation status and methodology
-│   ├── requirements.txt
-│   ├── tests/
-│   │   ├── cases.csv           20 simulated promotions
-│   │   ├── test_identity.py
-│   │   ├── test_investment.py
-│   │   ├── test_platform_check.py
-│   │   ├── test_media_model.py
-│   │   ├── test_evaluate_media.py
-│   │   └── test_api_integration.py
-│   └── modules/
-│       ├── identity.py         local, source-backed identity verification
-│       ├── identity_references.json curated identity references (initially empty)
-│       ├── investment.py       scam-wording rules
-│       ├── platform_check.py   URL and registration checks
-│       └── media_model.py      deepfake model wrapper
+│   ├── main.py, common.py, risk.py, media_utils.py, store.py
+│   ├── assets/                 detector asset and license
+│   ├── modules/                identity, investment, OCR, platform, media
+│   ├── tests/                  unit/integration tests and media fixtures
+│   ├── evaluation/
+│   │   ├── data/rule-based/    simulated wording/link cases
+│   │   ├── scripts/            evaluation commands
+│   │   ├── results/            rule-based, Celeb-DF, DFDC, calibration outputs
+│   │   └── reports/            methodology and model comparisons
+│   └── requirements.txt
 ├── frontend/
-│   └── src/                    React app
-├── docs/                       banner and screenshots
+│   └── src/                    app, components, services, assets
+├── docs/
+│   ├── architecture/           media module documentation
+│   └── screenshots/
 ├── NOTES.md                    working notes and progress
 └── README.md
 ```

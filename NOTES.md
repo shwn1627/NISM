@@ -54,7 +54,7 @@ Every analysis module returns this shape (`common.module_result`):
 | status | e.g. suspicious, unverified, not_verified, not_run |
 | indicators | plain-English findings |
 | risk | 0-100 contribution to the score, or None if the check did not run |
-| confidence | model score (media only), not a fraud probability |
+| confidence | confidence field; the experimental media score is separately exposed and is not a calibrated probability |
 | sources | where the information came from |
 | limitations | what the check cannot tell you |
 
@@ -82,10 +82,10 @@ Every analysis module returns this shape (`common.module_result`):
 | 8 | Report storage + reopen by ID (`store.py`) | M2 | Done |
 | 9 | Deepfake model integrated (`modules/media_model.py`) | M1 chose, M2 integrated | Done, working |
 | 10 | Input hardening and edge cases | M2 | Partly done (see Known issues) |
-| 11 | Evaluation of text and link rules (`evaluate.py`, 20 cases) | Both | Script and cases done; record own results |
-| 12 | Evaluation of the media model | M1 | Harness and report ready; metrics blocked on licensed labelled samples |
+| 11 | Evaluation of text and link rules (`evaluation/scripts/evaluate.py`, 20 cases) | Both | Script and cases done; record own results |
+| 12 | Evaluation of the media model | M1 | Celeb-DF v2, diagnostic, threshold, and DFDC frame-group reports saved under `backend/evaluation/`; the DFDC source-video limitation remains |
 | 13 | README and NOTES updated | M2 | Done |
-| 14 | OCR for text inside images | Optional | Not started |
+| 14 | OCR for text inside images | Optional | Integrated for supported image and sampled video frames; extraction remains fallible |
 | 15 | Demo script, backup screen recording, PPT | Both | To do |
 
 ## Files
@@ -98,10 +98,11 @@ Every analysis module returns this shape (`common.module_result`):
 | `backend/media_utils.py` | Upload validation (type, size), frame extraction, temp-file cleanup |
 | `backend/store.py` | SQLite report storage |
 | `backend/mocks.py` | Legacy stand-ins (identity is no longer wired into the combined endpoint) |
-| `backend/evaluate.py` | Scores text and link rules on `tests/cases.csv` |
-| `backend/evaluate_media.py` | Runs a labelled, split-aware media evaluation |
-| `backend/media_evaluation_report.md` | Model details, dataset access notes, and current evaluation status |
-| `backend/tests/cases.csv` | 20 simulated promotions (10 scam-style, 10 honest) |
+| `backend/evaluation/scripts/evaluate.py` | Scores text and link rules on the evaluation cases |
+| `backend/evaluation/scripts/evaluate_media.py` | Media evaluation CLI and manifest helpers |
+| `backend/evaluation/reports/media_evaluation_report.md` | Initial model inspection and evaluation overview |
+| `backend/evaluation/data/rule-based/cases.csv` | 20 simulated promotions (10 scam-style, 10 honest) |
+| `backend/tests/fixtures/media/` | Upload/decode test fixtures; not benchmark data |
 | `backend/tests/test_identity.py` | Focused identity verification tests |
 | `backend/tests/test_investment.py` | Investment wording and negation tests |
 | `backend/tests/test_platform_check.py` | URL and registration-stage tests |
@@ -113,9 +114,10 @@ Every analysis module returns this shape (`common.module_result`):
 | `backend/modules/investment.py` | Scam-wording rules (regex + weights) |
 | `backend/modules/platform_check.py` | URL red flags, SEBI number format check |
 | `backend/modules/media_model.py` | Deepfake model wrapper |
+| `backend/modules/ocr.py` | Text extraction from supported images and sampled video frames |
 | `backend/requirements.txt` | Python dependencies |
 | `frontend/src/App.jsx` | Form + dashboard (`APP_NAME` holds the name) |
-| `frontend/src/api.js` | Calls to the backend |
+| `frontend/src/services/api.js` | Calls to the backend |
 | `frontend/src/index.css` | Styles |
 
 ## Endpoints
@@ -140,7 +142,7 @@ Every analysis module returns this shape (`common.module_result`):
 - Scores single frames. No audio or motion analysis.
 - Behaviour on compressed social-media video and on face-swap content must be tested on our own samples.
 - Frame indicator threshold is 0.5; aggregate statuses use 0.4/0.7 bands. None have been tuned on NiveshaQ data.
-- See `backend/media_evaluation_report.md`; no metrics are available until licensed, labelled samples are supplied.
+- See `backend/evaluation/reports/media_evaluation_report.md` and dataset-specific reports under `backend/evaluation/results/`. Existing metrics are historical and do not establish reliable cross-dataset detection.
 
 ## Frontend features
 - Drag-and-drop upload with image preview, 50 MB check before upload.
@@ -152,7 +154,7 @@ Every analysis module returns this shape (`common.module_result`):
 - Report ID in the address bar so a report can be reopened or shared.
 
 ## Evaluation: text and link rules
-20 simulated promotions written by the team. Run `python evaluate.py > evaluation_results.txt`.
+20 simulated promotions written by the team. From `backend/`, run `python -m evaluation.scripts.evaluate`.
 
 | Result (reproduced in a separate run, confirm with your own) | Value |
 |---|---|
@@ -179,20 +181,20 @@ Notes:
 
 ## Placeholders and limitations
 - Identity verification compares explicit claims against a local, manually curated database; the database is empty until authentic sources are validated.
-- Risk weights (media 35, endorsement 25, claims 25, platform 15) are illustrative, NOT calibrated.
+- Media analysis has zero weight in overall risk. The identity, investment, and platform coefficients (0.25, 0.25, 0.15) are illustrative and not calibrated.
 - Scam rules remain keyword patterns. They miss new wording and can flag honest ads.
 - SEBI registration: generic format check only. No live registry lookup or entity matching; use the official directory in `platform_check.py`.
 - URL checks are offline heuristics (no domain age or reputation data).
-- No OCR, so text inside images is not read. No audio checks, no user accounts, no deployment.
+- OCR may miss text in low-resolution, occluded, or stylized media. No audio checks, no user accounts, no deployment.
 
 ## Test checklist (run before every push)
 - [ ] Simulated scam example gives elevated or high risk
 - [ ] Honest fund example does NOT show elevated or high risk
 - [ ] Text only: media shown as "Not checked"
 - [ ] Image + text: media row shows a result, strip segment solid
-- [ ] Video (`test_video.mp4`): 6 frames analysed
-- [ ] `notes.txt` gives "Unsupported file type"
-- [ ] `fake.mp4` and `broken.png` give "could not be read"
+- [ ] Video (`tests/fixtures/media/test_video.mp4`): sampled frames analysed
+- [ ] `tests/fixtures/media/notes.txt` gives "Unsupported file type"
+- [ ] `tests/fixtures/media/fake.mp4` and `broken.png` give "could not be read"
 - [ ] Backend stopped: "Cannot reach the server"
 - [ ] Refresh keeps the report (ID in address bar)
 - [ ] Wrong report ID gives "not found"

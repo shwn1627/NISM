@@ -1,15 +1,25 @@
-<<<<<<< HEAD
-"""Evaluate the existing media model from a licensed, labelled CSV manifest."""
+"""Evaluate NiveshaQ deepfake model on Celeb-DF v2 (and legacy manifest helper)."""
 
 import argparse
 import csv
 import hashlib
+import json
 import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from media_utils import IMAGE_EXT, VIDEO_EXT, extract_frames
-from modules.media_model import FRAME_FLAG_THRESHOLD, MODEL_ID, _load, _score_frame
+from sklearn.metrics import (
+    accuracy_score,
+    confusion_matrix,
+    f1_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+
+from media_utils import IMAGE_EXT, VIDEO_EXT, VIDEO_EXTENSIONS, extract_frames, extract_video_frames
+from modules.media_model import FRAME_FLAG_THRESHOLD, MODEL_ID, _load, _score_frame, predict_frames_fake_prob
+
 
 DEFAULT_THRESHOLD = FRAME_FLAG_THRESHOLD
 REQUIRED_COLUMNS = {
@@ -22,7 +32,8 @@ def load_manifest(manifest_path):
     with manifest_path.open(newline="", encoding="utf-8") as manifest_file:
         reader = csv.DictReader(manifest_file)
         if not reader.fieldnames or not REQUIRED_COLUMNS.issubset(reader.fieldnames):
-            raise ValueError(f"Manifest must contain these columns: {', '.join(sorted(REQUIRED_COLUMNS))}")
+            raise ValueError(
+                f"Manifest must contain these columns: {', '.join(sorted(REQUIRED_COLUMNS))}")
         rows = list(reader)
 
     if not rows:
@@ -39,25 +50,32 @@ def load_manifest(manifest_path):
             condition = "original"
         split = row["split"].strip().lower()
         if not all((sample_id, group_id, condition, row["source"].strip(), row["source_license"].strip())):
-            raise ValueError(f"Manifest row {row_number} has a missing required value.")
+            raise ValueError(
+                f"Manifest row {row_number} has a missing required value.")
         if sample_id in sample_ids:
-            raise ValueError(f"Duplicate sample_id on manifest row {row_number}: {sample_id}")
+            raise ValueError(
+                f"Duplicate sample_id on manifest row {row_number}: {sample_id}")
         if label not in ("real", "fake") or split not in ("development", "test"):
-            raise ValueError(f"Invalid label or split on manifest row {row_number}.")
+            raise ValueError(
+                f"Invalid label or split on manifest row {row_number}.")
         sample_ids.add(sample_id)
 
         path = (manifest_path.parent / row["path"].strip()).resolve()
         if not path.is_file():
-            raise ValueError(f"Media file does not exist on manifest row {row_number}: {path}")
+            raise ValueError(
+                f"Media file does not exist on manifest row {row_number}: {path}")
         extension = path.suffix.lower()
         if extension not in IMAGE_EXT | VIDEO_EXT:
-            raise ValueError(f"Unsupported media file on manifest row {row_number}: {path}")
+            raise ValueError(
+                f"Unsupported media file on manifest row {row_number}: {path}")
 
         group_signature = (label, split)
         if group_id in group_info and group_info[group_id] != group_signature:
-            raise ValueError(f"Original group {group_id} has conflicting labels or splits.")
+            raise ValueError(
+                f"Original group {group_id} has conflicting labels or splits.")
         if condition in group_conditions[group_id]:
-            raise ValueError(f"Duplicate condition {condition!r} in original group {group_id}.")
+            raise ValueError(
+                f"Duplicate condition {condition!r} in original group {group_id}.")
         group_info[group_id] = group_signature
         group_conditions[group_id].add(condition)
         samples.append({
@@ -72,24 +90,31 @@ def load_manifest(manifest_path):
             "extension": extension,
         })
 
-    originals = {sample["group_id"]: sample for sample in samples if sample["condition"] == "original"}
+    originals = {
+        sample["group_id"]: sample for sample in samples if sample["condition"] == "original"}
     if len(originals) != sum(sample["condition"] == "original" for sample in samples):
-        raise ValueError("Each original group must have exactly one original sample.")
+        raise ValueError(
+            "Each original group must have exactly one original sample.")
     for sample in samples:
         original = originals.get(sample["group_id"])
         if original is None:
-            raise ValueError(f"Sample {sample['sample_id']} has no matching original.")
+            raise ValueError(
+                f"Sample {sample['sample_id']} has no matching original.")
         if (sample["label"], sample["split"]) != (original["label"], original["split"]):
-            raise ValueError(f"Sample {sample['sample_id']} does not match its original label and split.")
+            raise ValueError(
+                f"Sample {sample['sample_id']} does not match its original label and split.")
 
-    test_originals = [sample for sample in originals.values() if sample["split"] == "test"]
+    test_originals = [sample for sample in originals.values()
+                      if sample["split"] == "test"]
     counts = Counter(sample["label"] for sample in test_originals)
     if counts["real"] < 20 or counts["fake"] < 20:
-        raise ValueError("Held-out test set needs at least 20 distinct original real and 20 distinct original fake samples.")
+        raise ValueError(
+            "Held-out test set needs at least 20 distinct original real and 20 distinct original fake samples.")
     original_hashes = {}
     for original in test_originals:
         if len(group_conditions[original["group_id"]]) < 2:
-            raise ValueError(f"Test original {original['group_id']} has no compressed counterpart.")
+            raise ValueError(
+                f"Test original {original['group_id']} has no compressed counterpart.")
     for original in originals.values():
         digest = _file_digest(original["path"])
         if digest in original_hashes:
@@ -141,10 +166,14 @@ def score_samples(samples):
 
 def compute_metrics(predictions):
     scored = [sample for sample in predictions if sample["error"] == ""]
-    tp = sum(sample["label"] == "fake" and sample["predicted"] == "fake" for sample in scored)
-    tn = sum(sample["label"] == "real" and sample["predicted"] == "real" for sample in scored)
-    fp = sum(sample["label"] == "real" and sample["predicted"] == "fake" for sample in scored)
-    fn = sum(sample["label"] == "fake" and sample["predicted"] == "real" for sample in scored)
+    tp = sum(sample["label"] == "fake" and sample["predicted"]
+             == "fake" for sample in scored)
+    tn = sum(sample["label"] == "real" and sample["predicted"]
+             == "real" for sample in scored)
+    fp = sum(sample["label"] == "real" and sample["predicted"]
+             == "fake" for sample in scored)
+    fn = sum(sample["label"] == "fake" and sample["predicted"]
+             == "real" for sample in scored)
 
     def ratio(numerator, denominator):
         return numerator / denominator if denominator else 0.0
@@ -162,7 +191,8 @@ def compute_metrics(predictions):
         "false_positive_rate": ratio(fp, fp + tn),
         "confusion_matrix": {"tp": tp, "fp": fp, "fn": fn, "tn": tn},
         "average_inference_ms": (
-            sum(sample["inference_ms"] for sample in scored) / len(scored) if scored else None
+            sum(sample["inference_ms"]
+                for sample in scored) / len(scored) if scored else None
         ),
     }
 
@@ -216,7 +246,8 @@ def write_report(output_dir, predictions):
         "",
     ]
     for title, rows in groups.items():
-        report_lines.extend([f"## {title} held-out test set", "", _format_metrics(compute_metrics(rows)), ""])
+        report_lines.extend(
+            [f"## {title} held-out test set", "", _format_metrics(compute_metrics(rows)), ""])
     report_lines.extend([
         "See `predictions.csv` for each file's label, score, threshold, type, compression condition, "
         "inference time, and any error.",
@@ -227,105 +258,86 @@ def write_report(output_dir, predictions):
     return report_path
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("manifest", help="CSV manifest with labels, source/license, split, and compression grouping")
-    parser.add_argument("--output-dir", default="media_evaluation", help="Directory for report and predictions")
-    args = parser.parse_args()
-    try:
-        samples = load_manifest(args.manifest)
-    except (OSError, ValueError) as err:
-        parser.error(str(err))
-
-    predictions = score_samples(samples)
-    report_path = write_report(Path(args.output_dir), predictions)
-    print(f"Evaluation report written to {report_path.resolve()}")
-    print(f"Per-file predictions written to {(Path(args.output_dir) / 'predictions.csv').resolve()}")
-=======
-"""Evaluate prithivMLmods/deepfake-detector-model-v1 on Celeb-DF v2.
-
-Reuses `extract_video_frames` from `media_utils.py` and `predict_frames_fake_prob`
-from `modules/media_model.py`.
-
-Usage:
-    python evaluate_media.py --dataset-dir /path/to/Celeb-DF-v2 --max-frames 8 --limit 50
-"""
-
-import argparse
-import json
-from pathlib import Path
-
-from sklearn.metrics import (
-    accuracy_score,
-    confusion_matrix,
-    f1_score,
-    precision_score,
-    recall_score,
-    roc_auc_score,
-)
-
-from media_utils import VIDEO_EXTENSIONS, extract_video_frames
-from modules.media_model import MODEL_ID, predict_frames_fake_prob
+_CELEB_DF_SUBSETS = {
+    "celeb-real": 0,
+    "youtube-real": 0,
+    "celeb-synthesis": 1,
+}
 
 
-def _infer_label_from_path(rel_path: str) -> int | None:
-    """Return 1 for fake (synthesis), 0 for real, or None if unknown."""
-    low = rel_path.lower()
-    if "synthesis" in low or "fake" in low:
-        return 1
-    if "real" in low:
-        return 0
-    return None
+def _celeb_df_subset_label(rel_path: Path) -> int | None:
+    """Return 0 (real) or 1 (fake) only for recognized Celeb-DF v2 subset folders."""
+    if not rel_path.parts:
+        return None
+    return _CELEB_DF_SUBSETS.get(rel_path.parts[0].lower())
 
 
 def load_celeb_df_samples(dataset_dir: Path, limit: int | None = None) -> list[tuple[Path, int, str]]:
     """Load (video_path, y_true_fake, subset_name) pairs from Celeb-DF v2.
 
-    y_true_fake: 1 = fake (Celeb-synthesis), 0 = real (Celeb-real / YouTube-real).
-    Note: Celeb-DF v2's List_of_testing_videos.txt uses 1=real, 0=fake, so we
-    normalize using directory names / inverted test-list convention.
+    Official List_of_testing_videos.txt convention: 1 = real, 0 = fake.
+    Normalized output y_true_fake: 1 = fake (Celeb-synthesis), 0 = real (Celeb-real / YouTube-real).
     """
+    dataset_dir = Path(dataset_dir)
+    if not dataset_dir.is_dir():
+        raise ValueError(f"Dataset directory does not exist: {dataset_dir}")
+
     samples: list[tuple[Path, int, str]] = []
     test_list = dataset_dir / "List_of_testing_videos.txt"
 
     if test_list.exists():
-        for raw_line in test_list.read_text(encoding="utf-8", errors="ignore").splitlines():
-            parts = raw_line.strip().split()
-            if len(parts) < 2:
+        for line_no, raw_line in enumerate(
+            test_list.read_text(encoding="utf-8", errors="ignore").splitlines(), start=1
+        ):
+            stripped = raw_line.strip()
+            if not stripped:
                 continue
-            raw_label_str, rel_path = parts[0], parts[1]
+            parts = stripped.split()
+            if len(parts) < 2 or parts[0] not in ("0", "1"):
+                raise ValueError(
+                    f"Invalid entry in {test_list.name} at line {line_no}: {raw_line!r}"
+                )
+            raw_label_str, rel_path_str = parts[0], parts[1]
+            rel_path = Path(rel_path_str)
             video_path = dataset_dir / rel_path
-            if not video_path.exists():
+            if not video_path.is_file():
                 continue
 
-            inferred = _infer_label_from_path(rel_path)
-            if inferred is not None:
-                y_fake = inferred
-            else:
-                # Celeb-DF v2 official list convention: 1 = real, 0 = fake
-                y_fake = 0 if raw_label_str == "1" else 1
+            # Official Celeb-DF v2 convention: 1 = real (y_fake=0), 0 = fake (y_fake=1)
+            y_fake = 0 if raw_label_str == "1" else 1
+            subset_label = _celeb_df_subset_label(rel_path)
+            if subset_label is not None and subset_label != y_fake:
+                raise ValueError(
+                    f"Label mismatch in {test_list.name} line {line_no}: "
+                    f"label {raw_label_str} contradicts subset folder {rel_path.parts[0]!r}."
+                )
 
-            subset = Path(rel_path).parts[0] if Path(rel_path).parts else "unknown"
+            subset = rel_path.parts[0] if rel_path.parts else "unknown"
             samples.append((video_path, y_fake, subset))
     else:
-        for video_path in sorted(dataset_dir.rglob("*")):
-            if video_path.suffix.lower() not in VIDEO_EXTENSIONS:
-                continue
-            rel = str(video_path.relative_to(dataset_dir))
-            inferred = _infer_label_from_path(rel)
-            if inferred is None:
-                continue
-            subset = video_path.relative_to(dataset_dir).parts[0]
-            samples.append((video_path, inferred, subset))
+        recognized_dirs = [
+            d for d in dataset_dir.iterdir()
+            if d.is_dir() and d.name.lower() in _CELEB_DF_SUBSETS
+        ]
+        if not recognized_dirs:
+            raise ValueError(
+                f"Invalid Celeb-DF v2 directory {dataset_dir}: missing List_of_testing_videos.txt "
+                "and recognized subset folders (Celeb-real, YouTube-real, Celeb-synthesis)."
+            )
+        for subset_dir in sorted(recognized_dirs, key=lambda p: p.name):
+            y_fake = _CELEB_DF_SUBSETS[subset_dir.name.lower()]
+            for video_path in sorted(subset_dir.rglob("*")):
+                if video_path.is_file() and video_path.suffix.lower() in VIDEO_EXTENSIONS:
+                    samples.append((video_path, y_fake, subset_dir.name))
 
     if limit is not None and limit > 0:
-        # Stratified slice when possible so both real and fake appear in --limit runs
         reals = [s for s in samples if s[1] == 0]
         fakes = [s for s in samples if s[1] == 1]
         half = limit // 2
         selected = reals[:half] + fakes[: (limit - min(len(reals), half))]
         if len(selected) < limit:
-            remaining = [s for s in samples if s not in selected]
+            selected_set = {s[0] for s in selected}
+            remaining = [s for s in samples if s[0] not in selected_set]
             selected.extend(remaining[: limit - len(selected)])
         return selected
 
@@ -348,7 +360,11 @@ def evaluate(
         )
 
     print(f"Model: {MODEL_ID}")
-    print(f"Samples loaded: {len(samples)} (real={sum(1 for _, y, _ in samples if y == 0)}, fake={sum(1 for _, y, _ in samples if y == 1)})")
+    print(
+        f"Samples loaded: {len(samples)} "
+        f"(real={sum(1 for _, y, _ in samples if y == 0)}, "
+        f"fake={sum(1 for _, y, _ in samples if y == 1)})"
+    )
     print(f"Settings: max_frames={max_frames}, aggregation={aggregation}, threshold={threshold}")
 
     y_true: list[int] = []
@@ -378,17 +394,22 @@ def evaluate(
                 }
             )
         except Exception as exc:  # noqa: BLE001
-            failures.append({"video": str(video_path), "error": str(exc)})
+            failures.append({"video": str(video_path), "error": f"{type(exc).__name__}: {exc}"})
 
         if idx % 25 == 0 or idx == len(samples):
             print(f"Processed {idx}/{len(samples)} videos...")
 
-    acc = accuracy_score(y_true, y_pred)
-    prec = precision_score(y_true, y_pred, zero_division=0)
-    rec = recall_score(y_true, y_pred, zero_division=0)
-    f1 = f1_score(y_true, y_pred, zero_division=0)
-    cm = confusion_matrix(y_true, y_pred, labels=[0, 1]).tolist()
-    auc = roc_auc_score(y_true, y_score) if len(set(y_true)) == 2 else None
+    if y_true:
+        acc = round(float(accuracy_score(y_true, y_pred)), 4)
+        prec = round(float(precision_score(y_true, y_pred, zero_division=0)), 4)
+        rec = round(float(recall_score(y_true, y_pred, zero_division=0)), 4)
+        f1 = round(float(f1_score(y_true, y_pred, zero_division=0)), 4)
+        cm = confusion_matrix(y_true, y_pred, labels=[0, 1]).tolist()
+        auc = round(float(roc_auc_score(y_true, y_score)), 4) if len(set(y_true)) == 2 else None
+    else:
+        acc = prec = rec = f1 = None
+        cm = [[0, 0], [0, 0]]
+        auc = None
 
     subset_stats = {}
     for subset_name in sorted({r["subset"] for r in per_video}):
@@ -409,11 +430,11 @@ def evaluate(
         "aggregation": aggregation,
         "threshold": threshold,
         "metrics": {
-            "accuracy": round(float(acc), 4),
-            "precision": round(float(prec), 4),
-            "recall": round(float(rec), 4),
-            "f1": round(float(f1), 4),
-            "roc_auc": round(float(auc), 4) if auc is not None else None,
+            "accuracy": acc,
+            "precision": prec,
+            "recall": rec,
+            "f1": f1,
+            "roc_auc": auc,
             "confusion_matrix_real0_fake1": cm,
         },
         "subset_breakdown": subset_stats,
@@ -424,6 +445,7 @@ def evaluate(
     print(json.dumps(summary, indent=2))
 
     if output_path:
+        output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(
             json.dumps({**summary, "videos": per_video}, indent=2),
             encoding="utf-8",
@@ -448,15 +470,17 @@ def main():
     parser.add_argument("--output", type=Path, default=None, help="Optional JSON output path")
     args = parser.parse_args()
 
-    evaluate(
-        dataset_dir=args.dataset_dir,
-        max_frames=args.max_frames,
-        aggregation=args.aggregation,
-        threshold=args.threshold,
-        limit=args.limit,
-        output_path=args.output,
-    )
->>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
+    try:
+        evaluate(
+            dataset_dir=args.dataset_dir,
+            max_frames=args.max_frames,
+            aggregation=args.aggregation,
+            threshold=args.threshold,
+            limit=args.limit,
+            output_path=args.output,
+        )
+    except ValueError as exc:
+        parser.error(str(exc))
 
 
 if __name__ == "__main__":

@@ -1,8 +1,11 @@
 import csv
 import time
+from pathlib import Path
 
 from modules.investment import analyze_text
 from modules.platform_check import analyze_platform
+
+CASES_PATH = Path(__file__).resolve().parents[1] / "data" / "rule-based" / "cases.csv"
 
 
 def flagged(text, url):
@@ -16,7 +19,7 @@ def main():
     tp = fp = fn = tn = 0
     times = []
     print(f"{'ID':<5}{'Truth':<8}{'Flagged':<9}Result")
-    with open("tests/cases.csv", newline="", encoding="utf-8") as f:
+    with CASES_PATH.open(newline="", encoding="utf-8") as f:
         for row in csv.DictReader(f):
             truth = int(row["label"])
             start = time.perf_counter()

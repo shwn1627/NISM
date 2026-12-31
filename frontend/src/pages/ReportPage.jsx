@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { getReport } from '../api.js'
+import { getReport } from '../services/api.js'
 import ModuleCard from '../components/ModuleCard.jsx'
 import { RiskLevelBadge } from '../components/StatusBadge.jsx'
 
@@ -95,10 +95,16 @@ export default function ReportPage() {
 
   const runModules = MODULE_ORDER.filter((key) => {
     const m = modules[key]
-    return m && m.status !== 'not_run' && m.status !== 'not_applicable' && m.risk !== null && m.risk !== undefined
+    return (
+      m &&
+      m.status !== 'not_run' &&
+      m.status !== 'not_applicable' &&
+      (key === 'media' || (m.risk !== null && m.risk !== undefined))
+    )
   })
 
   const notRunModules = MODULE_ORDER.filter((key) => !runModules.includes(key))
+  const runRiskChecks = runModules.filter((key) => key !== 'media').length
 
   const coverageValue =
     typeof overall.evidence_coverage === 'number'
@@ -168,7 +174,7 @@ export default function ReportPage() {
               </div>
             )}
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
-              {runModules.length} of 4 checks ran
+              {runRiskChecks} of 3 fraud-risk checks ran
             </div>
           </div>
 

@@ -285,5 +285,3 @@ def test_identity_refinement_cases():
     assert res3["status"] == "unverified"
     assert res3["identified_people"] == ["Priya Nair"]
     assert res3["claimed_relationships"][0]["status"] == "unverified"
-
-

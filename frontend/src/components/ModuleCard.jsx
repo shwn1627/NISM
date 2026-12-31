@@ -28,7 +28,11 @@ export default function ModuleCard({ moduleKey, data }) {
   const meta = MODULE_META[moduleKey] || { title: moduleKey, subtitle: '', icon: null }
   const Icon = meta.icon
   const status = data?.status || 'not_run'
-  const isNotRun = status === 'not_run' || status === 'not_applicable' || data?.risk === null || data?.risk === undefined
+  const isMedia = moduleKey === 'media'
+  const isNotRun =
+    status === 'not_run' ||
+    status === 'not_applicable' ||
+    (!isMedia && (data?.risk === null || data?.risk === undefined))
   const indicators = Array.isArray(data?.indicators) ? data.indicators : []
   const sources = Array.isArray(data?.sources) ? data.sources : []
   const limitations = Array.isArray(data?.limitations) ? data.limitations : []
@@ -70,7 +74,49 @@ export default function ModuleCard({ moduleKey, data }) {
         </div>
       )}
 
-      {!isNotRun && (
+      {isMedia && !isNotRun && (
+        <div className="card-subtle" style={{ marginBottom: '14px', fontSize: '13.5px' }}>
+          {data?.assessment && (
+            <p>
+              <strong>Assessment:</strong> {data.assessment}
+            </p>
+          )}
+          {data?.model_id && (
+            <p>
+              <strong>Model:</strong> {data.model_id}
+            </p>
+          )}
+          {typeof data?.score === 'number' && (
+            <p>
+              <strong>Model output:</strong> {data.score.toFixed(4)} (not a calibrated probability)
+            </p>
+          )}
+          {data?.frames_sampled != null && (
+            <p>
+              <strong>Frames analysed:</strong> {data.frames_processed ?? 0} of {data.frames_sampled} sampled
+            </p>
+          )}
+          {data?.face_detection && (
+            <p>
+              <strong>Face detection:</strong> {data.face_detection.status};{' '}
+              {data.face_detection.faces_detected ?? 0} faces across{' '}
+              {data.face_detection.frames_with_faces ?? 0} frames with detections. Cropping{' '}
+              {data.face_detection.cropping_applied ? 'was applied' : 'was not applied'}.
+            </p>
+          )}
+          {data?.processing_duration_ms != null && (
+            <p>
+              <strong>Processing time:</strong> {data.processing_duration_ms} ms
+            </p>
+          )}
+          <p style={{ marginBottom: 0 }}>
+            This experimental media result is separate from and does not affect the overall
+            investment fraud risk score.
+          </p>
+        </div>
+      )}
+
+      {!isNotRun && !isMedia && (
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', padding: '10px 12px', background: 'var(--bg-page)', border: '1px solid var(--border)', borderRadius: 'var(--radius-sm)', marginBottom: '14px' }}>
           <div>
             <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block' }}>Risk Contribution</span>

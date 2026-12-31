@@ -5,8 +5,12 @@ from typing import Sequence
 
 import cv2
 import numpy as np
-import pytesseract
 from PIL import Image, ImageOps
+
+try:
+    import pytesseract
+except ImportError:  # pragma: no cover - optional runtime dependency
+    pytesseract = None
 
 OCR_LIMITATIONS = [
     "OCR accuracy depends on image resolution, font styling, contrast, and layout.",
@@ -16,6 +20,8 @@ OCR_LIMITATIONS = [
 
 def _configure_tesseract() -> str | None:
     """Locate tesseract binary across common macOS/Linux paths."""
+    if pytesseract is None:
+        return None
     found = shutil.which("tesseract")
     if found:
         pytesseract.pytesseract.tesseract_cmd = found
@@ -107,6 +113,20 @@ def normalize_ocr_text(raw_text: str) -> tuple[str, list[str]]:
 
 def extract_text_from_image(image: Image.Image) -> dict:
     """Extract visible text from a single PIL Image with confidence tracking and normalisation."""
+    if pytesseract is None:
+        return {
+            "status": "error",
+            "text": "",
+            "normalized_text": "",
+            "normalizations_applied": [],
+            "lines": [],
+            "regions_detected": 0,
+            "frames_processed": 1,
+            "confidence": None,
+            "limitations": OCR_LIMITATIONS,
+            "error": "pytesseract Python package is not installed on the server.",
+        }
+
     if not _configure_tesseract():
         return {
             "status": "error",

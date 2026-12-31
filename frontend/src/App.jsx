@@ -1,10 +1,11 @@
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
-import Layout from './components/Layout.jsx'
-import HomePage from './pages/HomePage.jsx'
+import AboutPage from './pages/AboutPage.jsx'
 import DashboardPage from './pages/DashboardPage.jsx'
 import HistoryPage from './pages/HistoryPage.jsx'
-import ReportPage from './pages/ReportPage.jsx'
+import HomePage from './pages/HomePage.jsx'
 import HowItWorksPage from './pages/HowItWorksPage.jsx'
+import ReportPage from './pages/ReportPage.jsx'
+import Layout from './components/Layout.jsx'
 
 function NotFoundPage() {
   return (
@@ -34,6 +35,7 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/about" element={<AboutPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/reports/:id" element={<ReportPage />} />
           <Route path="/how-it-works" element={<HowItWorksPage />} />

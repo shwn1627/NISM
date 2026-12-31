@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { analyze, getHistory } from '../api.js'
+import { analyze, getHistory } from '../services/api.js'
 import {
   ClaimsIcon,
   IdentityIcon,
@@ -456,8 +456,8 @@ export default function DashboardPage() {
                     Include simulated media screening output (Prototype Demo)
                   </strong>
                   <span className="field-hint">
-                    The current backend uses a mock stand-in for media screening while the
-                    pretrained media model is being integrated.
+                    This option shows clearly labelled demo output only when no media file is
+                    uploaded. Uploaded media is always sent to the pretrained detector.
                   </span>
                 </span>
               </label>

@@ -1,39 +1,32 @@
-<<<<<<< HEAD
+import re
+from pathlib import Path
 from typing import Optional
 
+import cv2
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 
-from common import module_result
-=======
-import re
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile  # type: ignore[import-not-found]
-from fastapi.middleware.cors import CORSMiddleware  # type: ignore[import-not-found]
-
 from media_utils import (
     cleanup_temp_file,
+    extract_frames,
     extract_video_frames,
     load_image,
+    process_upload,
     save_upload_temp,
 )
 from modules.identity import analyze_identity
->>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
 from modules.investment import analyze_text
 from modules.media_model import analyze_media
 from modules.ocr import extract_text_from_frames, extract_text_from_image
 from modules.platform_check import analyze_platform
-from modules.identity import analyze_identity
-from modules.media_model import analyze_media
 from risk import aggregate
-<<<<<<< HEAD
-from media_utils import process_upload
-from store import save_report, load_report
+from store import load_report, save_report
 
-app = FastAPI(title="NiveshaQ", description="A tool to detect fraudulent investment promotions.", version="0.1.0")
-=======
-
-app = FastAPI(title="NiveshaQ API")
->>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
+app = FastAPI(
+    title="NiveshaQ",
+    description="A tool to detect fraudulent investment promotions.",
+    version="0.1.0",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -42,25 +35,21 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-<<<<<<< HEAD
 
 @app.on_event("startup")
 def warm_up():
     try:
         from modules.media_model import _load
+
         _load()
     except Exception as err:
         print("Model warm-up skipped:", err)
 
 
-DISCLAIMER = ("This report shows indicators, evidence and limitations. It is not a legal "
-              "or regulatory finding and cannot prove that anything is fraudulent.")
-=======
 DISCLAIMER = (
     "This report shows indicators, evidence and limitations. It is not a legal "
     "or regulatory finding and cannot prove that anything is fraudulent."
 )
->>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
 
 PRECAUTIONS = [
     "Do not pay or share personal or banking details yet.",
@@ -69,23 +58,10 @@ PRECAUTIONS = [
     "If you already paid, contact your bank and report at cybercrime.gov.in or call 1930.",
 ]
 
-<<<<<<< HEAD
-MAX_TEXT = 20000
+MAX_TEXT = 50000
 MAX_URL = 2000
-MAX_REG = 30
+MAX_REG = 50
 
-
-def check_inputs(has_file, text, url, registration_no):
-    if not (has_file or text.strip() or url.strip() or registration_no.strip()):
-        raise HTTPException(status_code=400,
-                            detail="Add an image, video, text, link or registration number to check.")
-    if len(text) > MAX_TEXT:
-        raise HTTPException(status_code=413, detail=f"Text is longer than {MAX_TEXT:,} characters.")
-    if len(url) > MAX_URL:
-        raise HTTPException(status_code=413, detail="That link is too long to be a normal web address.")
-    if len(registration_no) > MAX_REG:
-        raise HTTPException(status_code=413, detail="That registration number is too long.")
-=======
 URL_EXTRACT_RE = re.compile(
     r"(?:https?://[^\s<>\"']+|(?:www\.|t\.me/|wa\.me/|chat\.whatsapp\.com/|bit\.ly/|tinyurl\.com/)[^\s<>\"']+)",
     re.I,
@@ -108,24 +84,45 @@ def extract_platform_entities(text: str) -> tuple[list[str], list[str]]:
 
     reg_nos = []
 
-    def add_reg(val: str) -> None:
-        v = val.strip().rstrip(".,;:)")
-        if v and v not in reg_nos:
-            reg_nos.append(v)
+    def add_reg(value: str) -> None:
+        cleaned = value.strip().rstrip(".,;:)")
+        if cleaned and cleaned not in reg_nos:
+            reg_nos.append(cleaned)
 
     for prefix, digits in SEBI_REG_EXTRACT_RE.findall(text or ""):
         add_reg(f"{prefix.upper()}{digits.upper().replace('O', '0')}")
 
     for candidate in LABELED_REG_RE.findall(text or ""):
-        # Avoid capturing plain words like 'NUMBER' unless it has digits or '#'
-        if any(ch.isdigit() for ch in candidate) or candidate.startswith("#"):
+        if any(char.isdigit() for char in candidate) or candidate.startswith("#"):
             add_reg(candidate.upper())
 
     for candidate in HASH_ID_RE.findall(text or ""):
         add_reg(candidate.upper())
 
     return urls, reg_nos
->>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
+
+
+def check_inputs(has_file, text, url, registration_no):
+    if not (has_file or text.strip() or url.strip() or registration_no.strip()):
+        raise HTTPException(
+            status_code=400,
+            detail="Add an image, video, text, link or registration number to check.",
+        )
+    if len(text) > MAX_TEXT:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Text is longer than {MAX_TEXT:,} characters.",
+        )
+    if len(url) > MAX_URL:
+        raise HTTPException(
+            status_code=413,
+            detail="That link is too long to be a normal web address.",
+        )
+    if len(registration_no) > MAX_REG:
+        raise HTTPException(
+            status_code=413,
+            detail="That registration number is too long.",
+        )
 
 
 @app.get("/health")
@@ -136,8 +133,10 @@ def health():
 @app.post("/analyze/frames")
 def analyze_frames(file: UploadFile = File(...)):
     frames = process_upload(file)
-    return {"frames_extracted": len(frames),
-            "timestamps": [t for t, _ in frames]}
+    return {
+        "frames_extracted": len(frames),
+        "timestamps": [timestamp for timestamp, _ in frames],
+    }
 
 
 @app.post("/analyze/investment")
@@ -151,56 +150,20 @@ def analyze_platform_endpoint(url: str = Form(""), registration_no: str = Form("
 
 
 @app.post("/analyze/combined")
-<<<<<<< HEAD
-def analyze_combined(file: Optional[UploadFile] = File(None),
-                     text: str = Form(""), url: str = Form(""),
-                     registration_no: str = Form("")):
-    has_file = bool(file is not None and file.filename)
-    check_inputs(has_file, text, url, registration_no)
-
-    frames = process_upload(file) if has_file else []
-
-    if frames:
-        media = analyze_media(frames)
-    else:
-        media = module_result("media", "not_run", ["No image or video was submitted."])
-
-    modules = {
-        "media": media,
-        "identity": analyze_identity(text),
-        "investment": analyze_text(text),
-        "platform": analyze_platform(url, registration_no),
-    }
-    report = {
-        "modules": modules,
-        "overall": aggregate(modules),
-        "precautions": PRECAUTIONS,
-        "disclaimer": DISCLAIMER,
-        # only metadata is stored, never the raw text or the file
-        "input": {"had_file": bool(frames), "text_characters": len(text), "url": url},
-    }
-    return save_report(report)
-
-
-@app.get("/reports/{report_id}")
-def get_report(report_id: str):
-    report = load_report(report_id)
-    if report is None:
-        raise HTTPException(status_code=404, detail="Report not found.")
-    return report
-=======
 async def analyze_combined(
-    file: UploadFile | None = File(None),
+    file: Optional[UploadFile] = File(None),
     text: str = Form(""),
     url: str = Form(""),
     registration_no: str = Form(""),
     mock_media_on: bool = Form(False),
 ):
+    has_file = bool(file is not None and file.filename)
+    check_inputs(has_file, text, url, registration_no)
+
     temp_path = None
     media_type = None
-    filename = file.filename if file and file.filename else None
-    image = None
-    frames = None
+    frames = []
+    media_error = None
     ocr_result = {
         "status": "not_run",
         "text": "",
@@ -215,54 +178,82 @@ async def analyze_combined(
     }
 
     try:
-        if file and filename:
+        if has_file:
             try:
                 temp_path, media_type, _size = await save_upload_temp(file)
-                if media_type == "image":
-                    image = load_image(temp_path)
-                    ocr_result = extract_text_from_image(image)
-                elif media_type == "video":
-                    frames = extract_video_frames(temp_path, max_frames=6)
-                    ocr_result = extract_text_from_frames(frames)
             except ValueError as exc:
-                raise HTTPException(status_code=400, detail=str(exc)) from exc
+                message = str(exc)
+                if "exceeds the 50 MB limit" in message:
+                    raise HTTPException(status_code=413, detail=message) from exc
+                if not any((text.strip(), url.strip(), registration_no.strip())):
+                    raise HTTPException(status_code=400, detail=message) from exc
+                media_error = message
+
+            if temp_path:
+                extension = Path(file.filename or "").suffix.lower()
+                if not extension:
+                    extension = ".png" if media_type == "image" else ".mp4"
+                try:
+                    frames = extract_frames(temp_path, extension)
+                    if not frames:
+                        media_error = "No readable media frames could be extracted."
+                    elif media_type == "image":
+                        ocr_result = extract_text_from_image(load_image(temp_path))
+                    elif media_type == "video":
+                        try:
+                            ocr_frames = extract_video_frames(temp_path, max_frames=6)
+                            ocr_result = extract_text_from_frames(ocr_frames)
+                        except (ValueError, OSError, cv2.error) as exc:
+                            ocr_result["error"] = str(exc)
+                except (ValueError, OSError, cv2.error) as exc:
+                    media_error = str(exc)
+                    ocr_result["error"] = str(exc)
+
+        if mock_media_on and not has_file:
+            media = {
+                "module": "media",
+                "status": "simulated",
+                "indicators": ["MOCK: simulated visual inconsistencies in sampled media."],
+                "risk": None,
+                "confidence": None,
+                "experimental": True,
+                "mock": True,
+                "limitations": ["Mock output only; it is not an analysis of uploaded media."],
+            }
+        else:
+            media = analyze_media(
+                frames,
+                media_type=media_type,
+                extraction_error=media_error,
+                filename=file.filename if has_file else None,
+            )
 
         user_text = (text or "").strip()
         ocr_raw = (ocr_result.get("text") or "").strip()
-        ocr_norm = (ocr_result.get("normalized_text") or ocr_raw).strip()
-
-        text_parts = []
-        if user_text:
-            text_parts.append(user_text)
-        if ocr_norm:
-            text_parts.append(ocr_norm)
+        ocr_normalized = (ocr_result.get("normalized_text") or ocr_raw).strip()
+        text_parts = [part for part in (user_text, ocr_normalized) if part]
         combined_text = "\n\n".join(text_parts)
 
-        # Extract entities from both normalized and raw OCR text for auditability
         extracted_urls, extracted_regs = extract_platform_entities(
             f"{combined_text}\n{ocr_raw}".strip()
         )
-        effective_url = (url or "").strip() or (extracted_urls[0] if extracted_urls else "")
+        effective_url = (url or "").strip() or (
+            extracted_urls[0] if extracted_urls else ""
+        )
         effective_reg = (registration_no or "").strip() or (
             extracted_regs[0] if extracted_regs else ""
         )
 
         modules = {
-            "media": analyze_media(
-                filename=filename,
-                media_type=media_type,
-                image=image,
-                frames=frames,
-                mock_media_on=mock_media_on,
-            ),
+            "media": media,
             "identity": analyze_identity(combined_text),
             "investment": analyze_text(combined_text),
             "platform": analyze_platform(effective_url, effective_reg),
         }
-
-        return {
+        report = {
             "modules": modules,
             "overall": aggregate(modules),
+            "media_assessment": media,
             "ocr": ocr_result,
             "text_sources": {
                 "user_text_provided": bool(user_text),
@@ -276,7 +267,20 @@ async def analyze_combined(
             },
             "precautions": PRECAUTIONS,
             "disclaimer": DISCLAIMER,
+            "input": {
+                "had_file": has_file,
+                "text_characters": len(text),
+                "url": url,
+            },
         }
+        return save_report(report)
     finally:
         cleanup_temp_file(temp_path)
->>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
+
+
+@app.get("/reports/{report_id}")
+def get_report(report_id: str):
+    report = load_report(report_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found.")
+    return report

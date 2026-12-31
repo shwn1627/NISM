@@ -6,6 +6,7 @@ const PRIMARY_NAV = [
   { to: '/', label: 'Home', end: true },
   { to: '/dashboard', label: 'Dashboard' },
   { to: '/how-it-works', label: 'How It Works' },
+  { to: '/about', label: 'About' },
   { to: '/history', label: 'History' },
 ]
 
@@ -155,6 +156,7 @@ export default function Layout() {
             <Link to="/dashboard">Dashboard</Link>
             <Link to="/history">History</Link>
             <Link to="/how-it-works">How it works</Link>
+            <Link to="/about">About</Link>
           </div>
         </div>
       </footer>

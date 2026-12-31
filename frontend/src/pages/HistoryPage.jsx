@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { clearHistory, getHistory } from '../api.js'
+import { clearHistory, getHistory } from '../services/api.js'
 import { RiskLevelBadge } from '../components/StatusBadge.jsx'
 
 export default function HistoryPage() {

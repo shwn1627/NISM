@@ -1,166 +1,190 @@
 import os
 import tempfile
-<<<<<<< HEAD
-
-import cv2  # pyright: ignore[reportMissingImports]
-from fastapi import HTTPException, UploadFile  # pyright: ignore[reportMissingImports]
-
-IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
-VIDEO_EXT = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
-MAX_MB = 50
-SAMPLE_EVERY_S = 1.5      # take one frame every 1.5 seconds of video
-MAX_FRAMES = 24           # never process more than this many frames
-
-
-def extract_frames(path, ext):
-    """Returns a list of (timestamp_in_seconds, image) pairs."""
-    if ext in IMAGE_EXT:
-        img = cv2.imread(path)
-        return [(0.0, img)] if img is not None else []
-
-    cap = cv2.VideoCapture(path)
-    fps = cap.get(cv2.CAP_PROP_FPS) or 25
-    step = max(int(fps * SAMPLE_EVERY_S), 1)     # keep every Nth frame
-    frames, i = [], 0
-    while len(frames) < MAX_FRAMES:
-        ok, frame = cap.read()
-        if not ok:
-            break
-        if i % step == 0:
-            frames.append((round(i / fps, 2), frame))
-        i += 1
-    cap.release()
-    return frames
-
-
-def process_upload(file: UploadFile):
-    """Validate, save to a temp file, extract frames, delete the temp file.
-    Raises a clear HTTP error for every kind of bad file."""
-    ext = os.path.splitext(file.filename or "")[1].lower()
-    if ext not in IMAGE_EXT | VIDEO_EXT:
-        raise HTTPException(
-            status_code=415,
-            detail=f"Unsupported file type '{ext}'. Use JPG, PNG, WEBP, MP4, MOV, AVI, MKV or WEBM.")
-
-    fd, path = tempfile.mkstemp(suffix=ext)
-    size = 0
-    try:
-        with os.fdopen(fd, "wb") as out:
-            while True:
-                chunk = file.file.read(1024 * 1024)      # read 1 MB at a time
-                if not chunk:
-                    break
-                size += len(chunk)
-                if size > MAX_MB * 1024 * 1024:
-                    raise HTTPException(status_code=413,
-                                        detail=f"File is larger than {MAX_MB} MB.")
-                out.write(chunk)
-
-        frames = extract_frames(path, ext)
-        if not frames:
-            raise HTTPException(status_code=422,
-                                detail="The file could not be read as an image or video.")
-        return frames
-    finally:
-        os.remove(path)      # always delete, even if something failed
-=======
 from pathlib import Path
 
 import cv2
+import numpy as np
+from fastapi import HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
 
-MAX_FILE_BYTES = 50 * 1024 * 1024  # 50 MB
-IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
-VIDEO_EXTENSIONS = {".mp4", ".webm", ".mov", ".avi", ".mkv"}
+IMAGE_EXT = {".jpg", ".jpeg", ".png", ".webp"}
+VIDEO_EXT = {".mp4", ".mov", ".avi", ".mkv", ".webm"}
+IMAGE_EXTENSIONS = IMAGE_EXT | {".gif", ".bmp"}
+VIDEO_EXTENSIONS = VIDEO_EXT
 ALLOWED_EXTENSIONS = IMAGE_EXTENSIONS | VIDEO_EXTENSIONS
+
+MAX_MB = 50
+MAX_FILE_BYTES = MAX_MB * 1024 * 1024
+SAMPLE_EVERY_S = 1.5
+MAX_FRAMES = 24
 
 
 def classify_media(filename: str, content_type: str = "") -> str:
-    """Return 'image', 'video', or '' if unsupported."""
-    ext = Path(filename or "").suffix.lower()
-    ct = (content_type or "").lower()
-    if ext in IMAGE_EXTENSIONS or ct.startswith("image/"):
+    """Return 'image', 'video', or an empty string for unsupported media."""
+    extension = Path(filename or "").suffix.lower()
+    if extension in IMAGE_EXTENSIONS:
         return "image"
-    if ext in VIDEO_EXTENSIONS or ct.startswith("video/"):
+    if extension in VIDEO_EXTENSIONS:
+        return "video"
+
+    content_type = (content_type or "").lower()
+    if content_type.startswith("image/"):
+        return "image"
+    if content_type.startswith("video/"):
         return "video"
     return ""
 
 
-async def save_upload_temp(upload_file) -> tuple[str, str, int]:
-    """Validate and persist an UploadFile to a temporary path.
+def extract_frames(path: str, ext: str) -> list[tuple[float, np.ndarray]]:
+    """Extract timestamped BGR frames for the production media model."""
+    extension = ext.lower()
+    if extension in IMAGE_EXTENSIONS:
+        if extension == ".gif":
+            try:
+                with Image.open(path) as image:
+                    rgb = np.asarray(image.convert("RGB"))
+                return [(0.0, cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR))]
+            except (UnidentifiedImageError, OSError):
+                return []
+        image = cv2.imread(path)
+        return [(0.0, image)] if image is not None else []
 
-    Returns (temp_path, media_type, byte_size).
-    Raises ValueError on invalid type, empty file, or size > 50 MB.
-    """
+    if extension not in VIDEO_EXTENSIONS:
+        return []
+
+    capture = cv2.VideoCapture(path)
+    if not capture.isOpened():
+        capture.release()
+        return []
+
+    fps = capture.get(cv2.CAP_PROP_FPS) or 25
+    step = max(int(fps * SAMPLE_EVERY_S), 1)
+    frames = []
+    frame_index = 0
+    try:
+        while len(frames) < MAX_FRAMES:
+            ok, frame = capture.read()
+            if not ok:
+                break
+            if frame_index % step == 0:
+                frames.append((round(frame_index / fps, 2), frame))
+            frame_index += 1
+    finally:
+        capture.release()
+    return frames
+
+
+def process_upload(file: UploadFile) -> list[tuple[float, np.ndarray]]:
+    """Validate and process an upload, always deleting its temporary file."""
+    extension = os.path.splitext(file.filename or "")[1].lower()
+    if extension not in ALLOWED_EXTENSIONS:
+        raise HTTPException(
+            status_code=415,
+            detail=(
+                f"Unsupported file type '{extension}'. "
+                "Use JPG, PNG, WEBP, GIF, BMP, MP4, MOV, AVI, MKV or WEBM."
+            ),
+        )
+
+    descriptor, path = tempfile.mkstemp(suffix=extension)
+    size = 0
+    try:
+        with os.fdopen(descriptor, "wb") as output:
+            while True:
+                chunk = file.file.read(1024 * 1024)
+                if not chunk:
+                    break
+                size += len(chunk)
+                if size > MAX_FILE_BYTES:
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File is larger than {MAX_MB} MB.",
+                    )
+                output.write(chunk)
+
+        frames = extract_frames(path, extension)
+        if not frames:
+            raise HTTPException(
+                status_code=422,
+                detail="The file could not be read as an image or video.",
+            )
+        return frames
+    finally:
+        if os.path.exists(path):
+            os.remove(path)
+
+
+async def save_upload_temp(upload_file: UploadFile) -> tuple[str, str, int]:
+    """Stream an upload to disk and return its path, media type, and byte size."""
     filename = upload_file.filename or "upload"
     media_type = classify_media(filename, upload_file.content_type or "")
     if not media_type:
-        raise ValueError(
-            "Unsupported file type. Upload an image (JPEG, PNG, WebP, GIF) or video (MP4, WebM, MOV)."
-        )
+        raise ValueError("Unsupported image or video file type.")
 
-    data = await upload_file.read()
-    size = len(data)
-    if size == 0:
-        raise ValueError("Uploaded file is empty.")
-    if size > MAX_FILE_BYTES:
-        raise ValueError("Uploaded file exceeds the 50 MB limit.")
-
-    suffix = Path(filename).suffix.lower() or (".png" if media_type == "image" else ".mp4")
-    tmp = tempfile.NamedTemporaryFile(delete=False, suffix=suffix)
+    suffix = Path(filename).suffix.lower() or (
+        ".png" if media_type == "image" else ".mp4"
+    )
+    descriptor, path = tempfile.mkstemp(suffix=suffix)
+    size = 0
     try:
-        tmp.write(data)
-        tmp.flush()
-    finally:
-        tmp.close()
-
-    return tmp.name, media_type, size
+        with os.fdopen(descriptor, "wb") as output:
+            while chunk := await upload_file.read(1024 * 1024):
+                size += len(chunk)
+                if size > MAX_FILE_BYTES:
+                    raise ValueError("Uploaded file exceeds the 50 MB limit.")
+                output.write(chunk)
+        if size == 0:
+            raise ValueError("Uploaded file is empty.")
+        return path, media_type, size
+    except Exception:
+        if os.path.exists(path):
+            os.remove(path)
+        raise
 
 
 def cleanup_temp_file(path: str | None) -> None:
     if path and os.path.exists(path):
-        try:
-            os.remove(path)
-        except OSError:
-            pass
+        os.remove(path)
 
 
 def load_image(path: str) -> Image.Image:
-    """Load an image file as RGB PIL.Image, raising ValueError if unreadable."""
+    """Load an image as RGB, raising ValueError when it cannot be decoded."""
     try:
-        with Image.open(path) as img:
-            return img.convert("RGB")
+        with Image.open(path) as image:
+            return image.convert("RGB")
     except (UnidentifiedImageError, OSError) as exc:
         raise ValueError(f"Could not read image file: {exc}") from exc
 
 
 def extract_video_frames(path: str, max_frames: int = 6) -> list[Image.Image]:
-    """Extract up to `max_frames` evenly spaced RGB frames from a video."""
-    cap = cv2.VideoCapture(path)
-    if not cap.isOpened():
+    """Extract up to max_frames evenly spaced RGB PIL frames from a video."""
+    if max_frames < 1:
+        raise ValueError("max_frames must be at least 1.")
+
+    capture = cv2.VideoCapture(path)
+    if not capture.isOpened():
+        capture.release()
         raise ValueError("Could not open video file for frame extraction.")
 
     try:
-        total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
-        frames: list[Image.Image] = []
-        if total <= 0:
-            # Fallback: read sequentially up to max_frames
+        total_frames = int(capture.get(cv2.CAP_PROP_FRAME_COUNT) or 0)
+        frames = []
+        if total_frames <= 0:
             while len(frames) < max_frames:
-                ok, bgr = cap.read()
+                ok, bgr = capture.read()
                 if not ok:
                     break
                 rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
                 frames.append(Image.fromarray(rgb))
         else:
-            step = max(1, total // max_frames)
-            indices = [min(i * step, total - 1) for i in range(max_frames)]
-            seen = set()
-            for idx in indices:
-                if idx in seen:
-                    continue
-                seen.add(idx)
-                cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
-                ok, bgr = cap.read()
+            frame_count = min(max_frames, total_frames)
+            indices = [
+                round(index * (total_frames - 1) / max(frame_count - 1, 1))
+                for index in range(frame_count)
+            ]
+            for frame_index in indices:
+                capture.set(cv2.CAP_PROP_POS_FRAMES, frame_index)
+                ok, bgr = capture.read()
                 if ok:
                     rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
                     frames.append(Image.fromarray(rgb))
@@ -169,5 +193,4 @@ def extract_video_frames(path: str, max_frames: int = 6) -> list[Image.Image]:
             raise ValueError("No readable video frames could be extracted.")
         return frames
     finally:
-        cap.release()
->>>>>>> bc4ac29 (Updated UI, frontend and added OCR)
+        capture.release()
