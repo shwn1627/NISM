@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from evaluate_media import compute_metrics, load_manifest
+from evaluation.scripts.evaluate_media import compute_metrics, load_manifest
 
 
 class MediaEvaluationMetricTests(unittest.TestCase):
@@ -38,14 +38,20 @@ class MediaEvaluationMetricTests(unittest.TestCase):
 
     def test_confusion_matrix_metrics_and_inference_time(self):
         predictions = [
-            {"label": "fake", "predicted": "fake", "inference_ms": 10.0, "error": ""},
-            {"label": "fake", "predicted": "real", "inference_ms": 20.0, "error": ""},
-            {"label": "real", "predicted": "fake", "inference_ms": 30.0, "error": ""},
-            {"label": "real", "predicted": "real", "inference_ms": 40.0, "error": ""},
-            {"label": "fake", "predicted": "", "inference_ms": 50.0, "error": "decode error"},
+            {"label": "fake", "predicted": "fake",
+                "inference_ms": 10.0, "error": ""},
+            {"label": "fake", "predicted": "real",
+                "inference_ms": 20.0, "error": ""},
+            {"label": "real", "predicted": "fake",
+                "inference_ms": 30.0, "error": ""},
+            {"label": "real", "predicted": "real",
+                "inference_ms": 40.0, "error": ""},
+            {"label": "fake", "predicted": "",
+                "inference_ms": 50.0, "error": "decode error"},
         ]
         result = compute_metrics(predictions)
-        self.assertEqual(result["confusion_matrix"], {"tp": 1, "fp": 1, "fn": 1, "tn": 1})
+        self.assertEqual(result["confusion_matrix"], {
+                         "tp": 1, "fp": 1, "fn": 1, "tn": 1})
         self.assertEqual(result["samples"], 5)
         self.assertEqual(result["scored"], 4)
         self.assertEqual(result["errors"], 1)
@@ -54,7 +60,8 @@ class MediaEvaluationMetricTests(unittest.TestCase):
 
     def test_all_failed_files_are_counted_without_inventing_metrics(self):
         result = compute_metrics([
-            {"label": "fake", "predicted": "", "inference_ms": 5.0, "error": "decode error"},
+            {"label": "fake", "predicted": "",
+                "inference_ms": 5.0, "error": "decode error"},
         ])
         self.assertEqual(result["errors"], 1)
         self.assertEqual(result["scored"], 0)

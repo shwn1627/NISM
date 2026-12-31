@@ -1,0 +1,201 @@
+{
+  "model_id": "prithivMLmods/deepfake-detector-model-v1",
+  "dataset_dir": "/Users/varda/Desktop/NISM/dataset/Celeb-DF",
+  "evaluated": 20,
+  "failed": 0,
+  "max_frames": 8,
+  "aggregation": "mean",
+  "threshold": 0.5,
+  "metrics": {
+    "accuracy": 0.5,
+    "precision": 0.5,
+    "recall": 1.0,
+    "f1": 0.6667,
+    "roc_auc": 0.66,
+    "confusion_matrix_real0_fake1": [
+      [
+        0,
+        10
+      ],
+      [
+        0,
+        10
+      ]
+    ]
+  },
+  "subset_breakdown": {
+    "Celeb-synthesis": {
+      "count": 10,
+      "accuracy": 1.0,
+      "mean_fake_prob": 0.8937
+    },
+    "YouTube-real": {
+      "count": 10,
+      "accuracy": 0.0,
+      "mean_fake_prob": 0.8092
+    }
+  },
+  "failures": [],
+  "videos": [
+    {
+      "video": "YouTube-real/00170.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.936,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00208.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.8006,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00063.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.7219,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00024.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.9965,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00021.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.6816,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00036.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.6353,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00202.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.814,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00236.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.6415,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00197.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.9042,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "YouTube-real/00133.mp4",
+      "subset": "YouTube-real",
+      "y_true_fake": 0,
+      "fake_prob": 0.9609,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id1_id0_0007.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.8577,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id1_id3_0007.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.8554,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id1_id4_0007.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.8724,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id1_id9_0007.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.83,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id1_id16_0007.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.9071,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id1_id17_0007.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.917,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id2_id0_0008.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.9315,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id2_id3_0008.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.9453,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id2_id9_0008.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.8868,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    },
+    {
+      "video": "Celeb-synthesis/id3_id1_0001.mp4",
+      "subset": "Celeb-synthesis",
+      "y_true_fake": 1,
+      "fake_prob": 0.9336,
+      "y_pred_fake": 1,
+      "frames_sampled": 8
+    }
+  ]
+}

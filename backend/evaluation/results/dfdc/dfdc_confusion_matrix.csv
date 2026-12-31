@@ -1,0 +1,7 @@
+configuration,threshold,ground_truth,predicted_real,predicted_fake
+full_frame,0.5,real,76,0
+full_frame,0.5,fake,76,0
+mtcnn,0.5,real,76,0
+mtcnn,0.5,fake,76,0
+full_frame,0.74,real,76,0
+full_frame,0.74,fake,76,0

@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="520" viewBox="0 0 760 520">
+<rect width="100%" height="100%" fill="white"/>
+<text x="380.0" y="34" text-anchor="middle" font-family="sans-serif" font-size="22">Precision-recall curve</text>
+<line x1="82.0" y1="72" x2="82.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="444.0" x2="730" y2="444.0" stroke="#e5e7eb"/>
+<text x="82.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">0.00</text>
+<text x="70" y="448.0" text-anchor="end" font-family="sans-serif" font-size="12">0.00</text>
+<line x1="244.0" y1="72" x2="244.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="351.0" x2="730" y2="351.0" stroke="#e5e7eb"/>
+<text x="244.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">0.25</text>
+<text x="70" y="355.0" text-anchor="end" font-family="sans-serif" font-size="12">0.25</text>
+<line x1="406.0" y1="72" x2="406.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="258.0" x2="730" y2="258.0" stroke="#e5e7eb"/>
+<text x="406.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">0.50</text>
+<text x="70" y="262.0" text-anchor="end" font-family="sans-serif" font-size="12">0.50</text>
+<line x1="568.0" y1="72" x2="568.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="165.0" x2="730" y2="165.0" stroke="#e5e7eb"/>
+<text x="568.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">0.75</text>
+<text x="70" y="169.0" text-anchor="end" font-family="sans-serif" font-size="12">0.75</text>
+<line x1="730.0" y1="72" x2="730.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="72.0" x2="730" y2="72.0" stroke="#e5e7eb"/>
+<text x="730.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">1.00</text>
+<text x="70" y="76.0" text-anchor="end" font-family="sans-serif" font-size="12">1.00</text>
+<line x1="82" y1="444" x2="730" y2="444" stroke="#111827"/>
+<line x1="82" y1="72" x2="82" y2="444" stroke="#111827"/>
+<text x="406.0" y="498" text-anchor="middle" font-family="sans-serif" font-size="14">Recall</text>
+<text transform="translate(22 258.0) rotate(-90)" text-anchor="middle" font-family="sans-serif" font-size="14">Precision</text>
+<path d="M 82.00 444.00 L 82.00 444.00 L 82.00 72.00 L 96.40 320.00 L 110.80 258.00 L 125.20 220.80 L 139.60 231.43 L 139.60 196.00 L 154.00 211.50 L 168.40 241.09 L 168.40 220.80 L 168.40 196.00 L 182.80 227.00 L 197.20 215.08 L 211.60 204.86 L 226.00 211.50 L 226.00 196.00 L 240.40 203.29 L 254.80 196.00 L 269.20 202.20 L 269.20 189.47 L 283.60 196.00 L 298.00 190.36 L 312.40 196.00 L 312.40 185.22 L 326.80 191.04 L 341.20 204.86 L 341.20 196.00 L 341.20 186.46 L 355.60 208.40 L 355.60 200.28 L 370.00 204.00 L 384.40 199.88 L 398.80 203.29 L 398.80 196.00 L 413.20 212.76 L 413.20 206.33 L 413.20 199.54 L 427.60 215.08 L 427.60 209.05 L 442.00 211.50 L 456.40 208.10 L 470.80 204.86 L 485.20 201.77 L 499.60 198.82 L 514.00 196.00 L 528.40 193.30 L 542.80 196.00 L 542.80 190.72 L 557.20 193.47 L 571.60 191.04 L 586.00 202.89 L 586.00 198.34 L 586.00 193.62 L 586.00 188.71 L 600.40 200.51 L 614.80 206.69 L 614.80 202.53 L 614.80 198.21 L 629.20 208.40 L 643.60 206.16 L 658.00 204.00 L 672.40 201.90 L 686.80 203.63 L 686.80 199.88 L 701.20 215.49 L 701.20 212.17 L 701.20 208.76 L 701.20 205.25 L 701.20 201.64 L 715.60 216.67 L 715.60 213.46 L 730.00 220.80 L 730.00 217.78 L 730.00 214.68" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+<circle cx="701.20" cy="205.25" r="5" fill="#2563eb" stroke="white" stroke-width="1.5"/>
+<line x1="542" y1="92" x2="572" y2="92" stroke="#2563eb" stroke-width="3"/>
+<text x="580" y="96" font-family="sans-serif" font-size="13">Full frame</text>
+<path d="M 82.00 444.00 L 82.00 72.00 L 96.40 258.00 L 110.80 258.00 L 110.80 196.00 L 125.20 284.57 L 125.20 258.00 L 125.20 220.80 L 139.60 258.00 L 154.00 237.33 L 168.40 241.09 L 168.40 220.80 L 182.80 227.00 L 197.20 215.08 L 211.60 204.86 L 226.00 196.00 L 240.40 188.25 L 254.80 241.09 L 254.80 231.43 L 254.80 220.80 L 254.80 209.05 L 254.80 196.00 L 254.80 181.41 L 269.20 242.50 L 269.20 233.74 L 283.60 243.69 L 283.60 235.68 L 298.00 237.33 L 312.40 231.43 L 326.80 225.93 L 341.20 220.80 L 355.60 216.00 L 370.00 211.50 L 384.40 214.24 L 384.40 207.27 L 398.80 210.17 L 413.20 206.33 L 427.60 202.70 L 442.00 199.26 L 456.40 196.00 L 470.80 199.02 L 470.80 192.90 L 485.20 196.00 L 499.60 193.12 L 514.00 190.36 L 528.40 187.73 L 542.80 190.72 L 542.80 185.22 L 557.20 188.25 L 571.60 196.00 L 571.60 191.04 L 571.60 185.88 L 586.00 202.89 L 586.00 198.34 L 586.00 193.62 L 600.40 200.51 L 614.80 198.21 L 629.20 200.28 L 629.20 196.00 L 643.60 198.10 L 658.00 211.50 L 658.00 207.81 L 658.00 204.00 L 658.00 200.07 L 658.00 196.00 L 672.40 216.36 L 672.40 212.91 L 672.40 209.35 L 686.80 214.24 L 701.20 212.17 L 715.60 216.67 L 715.60 213.46 L 715.60 210.17 L 730.00 220.80 L 730.00 217.78 L 730.00 214.68" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+<line x1="542" y1="116" x2="572" y2="116" stroke="#dc2626" stroke-width="3"/>
+<text x="580" y="120" font-family="sans-serif" font-size="13">MTCNN crop</text>
+</svg>

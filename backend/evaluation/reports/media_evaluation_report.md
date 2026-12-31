@@ -2,9 +2,14 @@
 
 ## Status
 
-**Performance evaluation not run.** The repository contains five media fixtures under `test/`, but no labelled manifest or documented dataset provenance. `broken.png` and `fake.mp4` are error-handling fixtures; `promo_simulated.png`, `synthetic_scene.jpg`, and `test_video.mp4` are not labelled as independent, real or manipulated test samples. They cannot support accuracy or threshold claims.
+This report preserves the initial pre-benchmark model inspection. Its original “performance evaluation not run” status is historical and has been superseded by the saved benchmark reports:
 
-Accordingly, accuracy, precision, recall, F1, false-positive rate, confusion matrices, and inference time for labelled data are **not available**. No labels have been inferred from filenames, and no dataset has been downloaded.
+- [Celeb-DF v2 paired evaluation](../results/celeb-df-v2/celeb_df_fulltest_comparison_report.md)
+- [Celeb-DF diagnostic analysis](../results/celeb-df-v2/media_diagnostic_report.md)
+- [DFDC frame-group evaluation](../results/dfdc/dfdc_evaluation_report.md)
+- [Threshold calibration](../results/celeb-df-v2/threshold-calibration/threshold_calibration_report.md)
+
+The repository stores evaluation outputs and manifests, not the original benchmark datasets. The fixtures now live in `backend/tests/fixtures/media/`; they are not labelled independent real/fake evaluation samples.
 
 ## Model and inference pipeline inspected
 
@@ -14,11 +19,11 @@ Accordingly, accuracy, precision, recall, F1, false-positive rate, confusion mat
 - The repository config maps class 0 to `Fake` and class 1 to `Real` ([model config](https://huggingface.co/prithivMLmods/deepfake-detector-model-v1/raw/main/config.json)).
 - Frames are sampled at most every 1.5 seconds, up to 24 frames per video. OpenCV BGR frames are converted to RGB and passed through the Hugging Face image processor; its current config resizes to 224x224, rescales to [0,1], and normalizes with mean/std 0.5 ([processor config](https://huggingface.co/prithivMLmods/deepfake-detector-model-v1/raw/main/preprocessor_config.json)).
 - Softmax output at the configured fake-class index is the raw fake score. It is not treated as a calibrated probability.
-- The existing per-frame indicator threshold is 0.5. The module averages frame scores for its risk contribution; status thresholds are 0.4 for `inconclusive` and 0.7 for `potentially_manipulated`. These thresholds have not been tuned on NiveshaQ data.
+- The original per-frame indicator threshold is 0.5; historical status bands use 0.4 and 0.7. These are not calibrated thresholds. The current integrated media assessment exposes an experimental score, sets `risk` and `confidence` to null, and is excluded from overall fraud-risk aggregation.
 
 ## Unlabelled runtime smoke check (not a performance evaluation)
 
-The cached model loaded on Apple MPS with `fake_index=0` and `id2label={0: Fake, 1: Real}`. One invocation on `synthetic_scene.jpg` (1 frame) returned `low_signal`, risk contribution 17/100, confidence 0.829, and about 872 ms. One invocation on `test_video.mp4` (6 sampled frames) returned `low_signal`, risk contribution 32/100, confidence 0.685, and about 175 ms. The timers began after model loading and frame extraction; these single-run timings are not representative averages.
+The cached model loaded on Apple MPS with `fake_index=0` and `id2label={0: Fake, 1: Real}`. One invocation on `synthetic_scene.jpg` (1 frame) returned `low_signal`, historical risk contribution 17/100, confidence 0.829, and about 872 ms. One invocation on `test_video.mp4` (6 sampled frames) returned `low_signal`, historical risk contribution 32/100, confidence 0.685, and about 175 ms. These measurements predate the current risk separation. The timers began after model loading and frame extraction; these single-run timings are not representative averages.
 
 These are unlabelled demo fixtures, not independent test samples. The output scores cannot establish whether the predictions were correct. During model loading, Transformers also warned that the model's BOS/EOS token IDs exceed the text vocabulary size; image inference completed, but this configuration warning should be reviewed before production use.
 
@@ -30,25 +35,23 @@ These are unlabelled demo fixtures, not independent test samples. The output sco
 
 ## Reproducible evaluation harness
 
-`backend/evaluate_media.py` accepts a labelled CSV manifest with these columns:
-
-`sample_id,path,label,group_id,condition,split,source,source_license`
-
-Use `label` values `real`/`fake`, `split` values `development`/`test`, and `condition=original` for originals. Give each original and its compressed derivatives the same `group_id`; use a descriptive condition such as `jpeg_q50` or `reencoded_800kbps` for each derivative. Record the source and applicable license/terms for every sample.
-
-The harness prevents the same original group from crossing development/test splits, requires at least 20 distinct original test samples per class, and requires a compressed counterpart for every held-out original. It uses the existing 0.5 threshold without tuning, then reports original, compressed, and overall held-out metrics. Failed files remain in `predictions.csv` with an error and are excluded from scored metrics.
-
-After obtaining an appropriately licensed and labelled dataset, run from `backend/`:
+The current command-line evaluator is `backend/evaluation/scripts/evaluate_media.py`. Run it from `backend/` with a Celeb-DF v2 dataset directory:
 
 ```bash
-python evaluate_media.py path/to/manifest.csv --output-dir media_evaluation
+python -m evaluation.scripts.evaluate_media \
+  --dataset-dir /path/to/Celeb-DF-v2 \
+  --max-frames 8 \
+  --aggregation mean \
+  --threshold 0.5 \
+  --output evaluation/results/celeb-df-v2/run.json
 ```
 
-The run writes `report.md` and per-file `predictions.csv` to the chosen output directory.
+The script writes per-video predictions and summary metrics to the requested JSON. Manifest validation and grouped scoring helpers remain in the module for tests and programmatic use; the current CLI is directory-based.
 
 ## Limitations and next steps
 
-- The evaluation is blocked on a properly licensed, labelled dataset with at least 20 independent real and 20 independent manipulated test originals, plus matched compressed versions.
+- The available Celeb-DF evidence has poor specificity; the DFDC artifacts represent extracted frame groups, not original source videos. Obtain and evaluate original DFDC videos and metadata before drawing source-video generalization conclusions.
+- Future evaluation needs a larger, independently sourced and properly licensed labelled test cohort, with source/identity separation.
 - If threshold tuning is needed, create a separate development split and choose the threshold there before evaluating the held-out test split. Do not select a threshold from the test results.
 - The detector is image-focused, samples only selected video frames, and may be affected by compression, image quality, face content, and domain shift.
 - Review the dataset's terms and provide or approve the exact dataset and manifest before running performance evaluation.

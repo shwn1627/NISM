@@ -1,0 +1,4 @@
+configuration,threshold,evaluated_videos,real_videos,fake_videos,tp,fp,tn,fn,accuracy,precision,recall,specificity,false_positive_rate,false_negative_rate,f1,balanced_accuracy,roc_auc,average_processing_ms_per_video,failed_frames,face_detection_failures,face_fallback_frames,videos_no_usable_face_crops,failed_frame_sequence_groups,source_video_failures,effective_face_crop_frames,detected_full_frame_boxes
+full_frame,0.5,152,76,76,0,0,76,76,0.5,0.0,0.0,1.0,0.0,1.0,0.0,0.5,0.46710526315789475,133.48214473684212,0,0,0,0,0,,0,0
+mtcnn,0.5,152,76,76,0,0,76,76,0.5,0.0,0.0,1.0,0.0,1.0,0.0,0.5,0.4796572022160665,171.56963157894737,0,11,1029,80,0,,170,1018
+full_frame,0.74,152,76,76,0,0,76,76,0.5,0.0,0.0,1.0,0.0,1.0,0.0,0.5,0.46710526315789475,133.48214473684212,0,0,0,0,0,,0,0

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="520" viewBox="0 0 760 520">
+<rect width="100%" height="100%" fill="white"/>
+<text x="380.0" y="34" text-anchor="middle" font-family="sans-serif" font-size="22">ROC curve</text>
+<line x1="82.0" y1="72" x2="82.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="444.0" x2="730" y2="444.0" stroke="#e5e7eb"/>
+<text x="82.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">0.00</text>
+<text x="70" y="448.0" text-anchor="end" font-family="sans-serif" font-size="12">0.00</text>
+<line x1="244.0" y1="72" x2="244.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="351.0" x2="730" y2="351.0" stroke="#e5e7eb"/>
+<text x="244.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">0.25</text>
+<text x="70" y="355.0" text-anchor="end" font-family="sans-serif" font-size="12">0.25</text>
+<line x1="406.0" y1="72" x2="406.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="258.0" x2="730" y2="258.0" stroke="#e5e7eb"/>
+<text x="406.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">0.50</text>
+<text x="70" y="262.0" text-anchor="end" font-family="sans-serif" font-size="12">0.50</text>
+<line x1="568.0" y1="72" x2="568.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="165.0" x2="730" y2="165.0" stroke="#e5e7eb"/>
+<text x="568.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">0.75</text>
+<text x="70" y="169.0" text-anchor="end" font-family="sans-serif" font-size="12">0.75</text>
+<line x1="730.0" y1="72" x2="730.0" y2="444" stroke="#e5e7eb"/>
+<line x1="82" y1="72.0" x2="730" y2="72.0" stroke="#e5e7eb"/>
+<text x="730.0" y="467" text-anchor="middle" font-family="sans-serif" font-size="12">1.00</text>
+<text x="70" y="76.0" text-anchor="end" font-family="sans-serif" font-size="12">1.00</text>
+<line x1="82" y1="444" x2="730" y2="444" stroke="#111827"/>
+<line x1="82" y1="72" x2="82" y2="444" stroke="#111827"/>
+<text x="406.0" y="498" text-anchor="middle" font-family="sans-serif" font-size="14">False-positive rate</text>
+<text transform="translate(22 258.0) rotate(-90)" text-anchor="middle" font-family="sans-serif" font-size="14">True-positive rate</text>
+<path d="M 82.00 444.00 L 103.60 444.00 L 125.20 444.00 L 125.20 410.93 L 146.80 410.93 L 146.80 394.40 L 190.00 394.40 L 190.00 361.33 L 211.60 361.33 L 211.60 336.53 L 233.20 336.53 L 233.20 311.73 L 254.80 311.73 L 254.80 295.20 L 298.00 295.20 L 298.00 286.93 L 319.60 286.93 L 319.60 262.13 L 341.20 262.13 L 341.20 253.87 L 384.40 253.87 L 384.40 245.60 L 406.00 245.60 L 406.00 179.47 L 427.60 179.47 L 427.60 154.67 L 492.40 154.67 L 492.40 138.13 L 535.60 138.13 L 557.20 129.87 L 557.20 96.80 L 578.80 96.80 L 578.80 88.53 L 665.20 88.53 L 665.20 80.27 L 686.80 80.27 L 686.80 72.00 L 730.00 72.00" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+<circle cx="600.40" cy="88.53" r="5" fill="#2563eb" stroke="white" stroke-width="1.5"/>
+<line x1="542" y1="92" x2="572" y2="92" stroke="#2563eb" stroke-width="3"/>
+<text x="580" y="96" font-family="sans-serif" font-size="13">Full frame</text>
+<path d="M 82.00 444.00 L 103.60 444.00 L 103.60 427.47 L 125.20 427.47 L 125.20 419.20 L 168.40 419.20 L 168.40 394.40 L 190.00 394.40 L 190.00 344.80 L 298.00 344.80 L 298.00 336.53 L 319.60 336.53 L 319.60 328.27 L 341.20 328.27 L 341.20 270.40 L 362.80 270.40 L 362.80 220.80 L 384.40 220.80 L 384.40 179.47 L 406.00 179.47 L 406.00 162.93 L 449.20 162.93 L 449.20 154.67 L 492.40 154.67 L 492.40 129.87 L 514.00 129.87 L 514.00 113.33 L 600.40 113.33 L 600.40 105.07 L 643.60 105.07 L 643.60 80.27 L 686.80 80.27 L 686.80 72.00 L 730.00 72.00" fill="none" stroke="#dc2626" stroke-width="2.5"/>
+<line x1="542" y1="116" x2="572" y2="116" stroke="#dc2626" stroke-width="3"/>
+<text x="580" y="120" font-family="sans-serif" font-size="13">MTCNN crop</text>
+<line x1="82" y1="444" x2="730" y2="72" stroke="#6b7280" stroke-dasharray="5,5"/>
+</svg>

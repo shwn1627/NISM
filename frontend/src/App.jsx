@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
-import { analyze, getReport } from "./api";
+import ExperimentalMediaAssessment from "./components/ExperimentalMediaAssessment.jsx";
+import Icon from "./components/Icon.jsx";
+import { MEDIA_NOTICE } from "./constants.js";
+import { analyze, getReport } from "./services/api.js";
 
 const APP_NAME = "NiveshaQ";
 const MAX_MB = 50;
 const HISTORY_KEY = "niveshaq_history";
 const LEGACY_HISTORY_KEY = "niveshak_history";
-
 const SAMPLES = [
   {
     label: "Simulated scam ad",
@@ -27,28 +29,8 @@ const SAMPLES = [
   },
 ];
 
-const ICONS = {
-  media: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="M4 18l5-5 4 4 3-3 4 4" /></>,
-  identity: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20c0-4 3-6 7-6s7 2 7 6" /></>,
-  investment: <><path d="M6 3h9l4 4v14H6z" /><path d="M14 3v5h5" /><path d="M9 14h6M9 17h4" /></>,
-  platform: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18" /></>,
-  upload: <><path d="M12 16V4M7 9l5-5 5 5" /><path d="M4 16v4h16v-4" /></>,
-  lens: <><circle cx="11" cy="11" r="7" /><path d="M16.5 16.5L21 21" /></>,
-};
-
-function Icon({ name, size = 22 }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-         strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      {ICONS[name]}
-    </svg>
-  );
-}
-
-// weight = share of the overall score (illustrative, same as the backend)
+// These are the only modules that contribute to overall investment fraud risk.
 const CHECKS = [
-  { key: "media", title: "Media authenticity", short: "Media", weight: 35,
-    ask: "Signs that the image or video was manipulated" },
   { key: "identity", title: "Endorsement", short: "Endorsement", weight: 25,
     ask: "Whether the named person or institution is backed by a trusted source" },
   { key: "investment", title: "Investment claims", short: "Claims", weight: 25,
@@ -105,11 +87,27 @@ function buildSummary(r) {
     "",
   ];
   CHECKS.forEach((c) => {
-    const m = r.modules[c.key];
+    const m = r.modules?.[c.key];
+    if (!m) {
+      lines.push(`- ${c.title}: Not checked`);
+      return;
+    }
     lines.push(`- ${c.title}: ${LABEL[m.status] || m.status}`);
     if (m.indicators && m.indicators[0]) lines.push(`    ${m.indicators[0]}`);
   });
-  lines.push("", "Before you pay:", ...r.precautions.map((p) => `- ${p}`), "", r.disclaimer);
+  const media = r.media_assessment || r.modules?.media;
+  lines.push(
+    "",
+    `Experimental media assessment (excluded from overall risk): ${
+      media?.assessment || "Not saved separately in this report."
+    }`,
+    MEDIA_NOTICE,
+    "",
+    "Before you pay:",
+    ...(r.precautions || []).map((p) => `- ${p}`),
+    "",
+    r.disclaimer || "",
+  );
   return lines.join("\n");
 }
 
@@ -255,10 +253,12 @@ export default function App() {
             </form>
           </div>
           <h1>Check an investment promotion before you pay</h1>
-          <p className="lede">Add the ad, video or message you received. We look at the media, the
-            endorsement, the claims and the link, then tell you what to verify.</p>
+          <p className="lede">Add the ad, video or message you received. We assess the endorsement,
+            claims and link for investment-risk indicators. Media analysis is experimental,
+            informational only, and does not affect the overall risk score.</p>
           <ul className="pills">
             {CHECKS.map((c) => <li key={c.key}><Icon name={c.key} size={18} />{c.short}</li>)}
+            <li><Icon name="media" size={18} />Experimental media</li>
           </ul>
         </div>
       </header>
@@ -382,7 +382,8 @@ function Blank() {
       <Dial score={null} />
       <h2>Your report appears here</h2>
       <p>Add what you received on the left, or try one of the examples. Anything you leave out is
-        listed as not checked, and is never counted as safe.</p>
+        listed as not checked, and is never counted as safe. Experimental media observations are
+        informational only and are not part of the overall risk score.</p>
       <ul className="legend">
         {CHECKS.map((c) => (
           <li key={c.key}><Icon name={c.key} size={20} />
@@ -409,7 +410,10 @@ function Highlighted({ text, phrases }) {
 function Report({ r, submitted }) {
   const [copied, setCopied] = useState("");
   const o = r.overall;
-  const phrases = (r.modules.investment?.matches || []).map((m) => m.matched);
+  const phrases = (r.modules?.investment?.matches || []).map((m) => m.matched);
+  const media = r.media_assessment || r.modules?.media;
+  const legacyMedia = !r.media_assessment;
+  const legacyOverallMayIncludeMedia = legacyMedia && !o.excluded_modules?.includes("media");
 
   function copy(kind, text) {
     navigator.clipboard.writeText(text).then(() => {
@@ -438,7 +442,7 @@ function Report({ r, submitted }) {
           <h2>{HEADLINE[o.risk_level] || o.risk_level}</h2>
           <p className="summary">{o.summary}
             {o.score != null && ` Score ${o.score} of 100 (illustrative, not calibrated).`}</p>
-          {o.rules_triggered.map((t) => <p key={t} className="rules">{t}</p>)}
+          {(o.rules_triggered || []).map((t) => <p key={t} className="rules">{t}</p>)}
 
           <div className="coverage">
             <div className="strip" aria-hidden="true">
@@ -461,17 +465,23 @@ function Report({ r, submitted }) {
 
       <Highlighted text={submitted} phrases={phrases} />
 
+      <ExperimentalMediaAssessment
+        media={media}
+        legacy={legacyMedia}
+        legacyOverallMayIncludeMedia={legacyOverallMayIncludeMedia}
+      />
+
       <div className="findings">
-        {CHECKS.map((c) => <Finding key={c.key} c={c} m={r.modules[c.key]} />)}
+        {CHECKS.map((c) => <Finding key={c.key} c={c} m={r.modules?.[c.key]} />)}
       </div>
 
       <div className="before">
         <h3>Before you pay</h3>
-        <ul>{r.precautions.map((p) => <li key={p}>{p}</li>)}</ul>
+        <ul>{(r.precautions || []).map((p) => <li key={p}>{p}</li>)}</ul>
       </div>
 
       <div className="foot">
-        <p>{r.disclaimer}</p>
+        <p>{r.disclaimer || "This report provides indicators only; it is not a finding of fraud."}</p>
         <p>Report {r.id}</p>
       </div>
     </div>
@@ -479,6 +489,7 @@ function Report({ r, submitted }) {
 }
 
 function Finding({ c, m }) {
+  if (!m) return null;
   const tone = TONE[m.status] || "idle";
   return (
     <article className={`finding tone-${tone}`}>
@@ -489,13 +500,13 @@ function Finding({ c, m }) {
           <span className="chip">{LABEL[m.status] || m.status}</span>
         </div>
         <p className="ask">{c.ask}</p>
-        <ul>{m.indicators.map((i, k) => <li key={k}>{i}</li>)}</ul>
+        <ul>{(m.indicators || []).map((i, k) => <li key={k}>{i}</li>)}</ul>
         {m.mock && <p className="note">Placeholder result. The real model is not connected yet.</p>}
         {m.confidence != null && (
           <p className="note">Model score {m.confidence}. This is not a probability of fraud.</p>
         )}
         {m.verification_steps && <ul>{m.verification_steps.map((s) => <li key={s}>{s}</li>)}</ul>}
-        {m.limitations.length > 0 && (
+        {m.limitations?.length > 0 && (
           <details>
             <summary>What this check cannot tell you</summary>
             <ul>{m.limitations.map((l) => <li key={l}>{l}</li>)}</ul>
